@@ -129,9 +129,9 @@ export function veBanInVr6(
     ctx.textAlign = 'center';
     ctx.textBaseline = 'alphabetic';
     mmFont(600, b.r * 0.42, VR6.uiFamily);
-    ctx.fillText('ĐỜI', b.cx, b.cy - b.r * 0.22);
+    ctx.fillText(b.doi === 0 ? 'THỦY' : 'ĐỜI', b.cx, b.cy - b.r * 0.22);
     mmFont(600, b.r * 0.95, VR6.uiFamily);
-    ctx.fillText(String(b.doi), b.cx, b.cy + b.r * 0.62);
+    ctx.fillText(b.doi === 0 ? 'TỔ' : String(b.doi), b.cx, b.cy + b.r * 0.62);
   });
 
   // Ô chú thích ở chỗ trống; không có chỗ thì dòng chân trang như bản cũ.
