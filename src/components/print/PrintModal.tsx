@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { X, Printer, Download, Search, BookOpen, Image as ImageIcon, EyeOff, ChevronDown } from 'lucide-react';
 import type { AppSettings, Member } from '../../types/genealogy';
+import { doiLabel } from '../../types/genealogy';
 import { checkStatsConsistency, computeDataStats } from '../../utils/dataRules.mjs';
 import { supabase } from '../../lib/supabase';
 import { FinalExportSection, type FinalExportReason } from './FinalExportSection';
@@ -461,7 +462,7 @@ export function PrintModal({ open, onClose, members, settings, avatarUrls, isAdm
                         >
                           <span className="block font-bold text-red-900 break-words">{member.ho_ten}</span>
                           <span className="block text-sm text-stone-600">
-                            Đời {member.doi}{relation ? ` • ${relation}` : ''}
+                            {doiLabel(member.doi)}{relation ? ` • ${relation}` : ''}
                           </span>
                           <span className="block text-sm text-stone-600">
                             Năm sinh: {birthYear || '—'} • Năm mất: {deathYear || '—'} • Ngày giỗ: {deathAnniversary ? `${deathAnniversary} ÂL` : '—'}
@@ -566,8 +567,8 @@ export function PrintModal({ open, onClose, members, settings, avatarUrls, isAdm
                         <li key={member.id} className="flex flex-wrap gap-x-2">
                           <span className="font-bold">{member.ho_ten}</span>
                           <span className="text-stone-600">
-                            (tên gọi: {givenName} • Đời {member.doi} • Thứ {member.thu_tu}
-                            {member.trang_thai === 'da_mat' ? ' • Đã mất' : ' • Còn sống'})
+                            (tên gọi: {givenName} • {doiLabel(member.doi)} • Thứ {member.thu_tu}
+                            {member.trang_thai === 'da_mat' ? ' • Đã mất' : member.trang_thai === 'chua_ro' ? ' • Chưa xác nhận' : ' • Còn sống'})
                           </span>
                         </li>
                       ))}

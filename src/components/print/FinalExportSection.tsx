@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Download } from 'lucide-react';
 import type { Member } from '../../types/genealogy';
+import { doiLabel } from '../../types/genealogy';
 import { isPrintVisible } from '../../utils/printVisibility';
 
 export interface FinalExportReason {
@@ -110,7 +111,7 @@ export function FinalExportSection({
                     className="flex flex-col sm:flex-row sm:items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-2.5 py-2"
                   >
                     <span className="text-xs font-semibold text-stone-800 sm:w-52 shrink-0">
-                      {m.ho_ten} <span className="text-stone-500">(Đời {m.doi})</span>
+                      {m.ho_ten} <span className="text-stone-500">({doiLabel(m.doi)})</span>
                     </span>
                     <input
                       value={reasons[m.id] ?? ''}
