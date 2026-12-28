@@ -22,6 +22,7 @@ export interface PhaKyNguoi {
   /** Ngày giỗ âm lịch như đã nhập ("12/3"), '' nếu chưa có. */
   gio: string;
   daMat: boolean;
+  chuaRo?: boolean;
   lietSy: boolean;
   /** Các mục còn thiếu, vd ["năm sinh", "ngày giỗ"]. */
   conThieu: string[];
@@ -67,6 +68,7 @@ export interface PhaKy {
   tong: number;
   conSong: number;
   daMat: number;
+  chuaRo: number;
   soDoi: number;
 }
 
@@ -101,6 +103,7 @@ function nguoi(m: Member): PhaKyNguoi {
     namMat: chiNam(m.ngay_mat),
     gio: String(m.ngay_gio_am || '').trim(),
     daMat: m.trang_thai === 'da_mat',
+    chuaRo: m.trang_thai === 'chua_ro',
     lietSy: isMartyr(m),
     conThieu: conThieuCua(m),
   };
@@ -117,8 +120,8 @@ export function tenHoPhaKy(members: Member[], tenHoCaiDat?: string): string {
   const t = String(tenHoCaiDat || '').trim();
   if (t) return t.toUpperCase();
   const goc = [...members]
-    .filter((m) => m.vai_tro === 'xuat_dinh')
-    .sort((a, b) => (a.doi || 99) - (b.doi || 99) || (a.thu_tu || 999) - (b.thu_tu || 999))[0];
+    .filter((m) => m.vai_tro === 'xuat_dinh' && m.doi >= 1) // bỏ Thủy tổ doi=0 (tước hiệu, không phải họ)
+    .sort((a, b) => a.doi - b.doi || (a.thu_tu || 999) - (b.thu_tu || 999))[0];
   return goc ? String(goc.ho_ten || '').trim().split(/\s+/)[0].toUpperCase() : '';
 }
 
@@ -154,7 +157,7 @@ export function buildPhaKy(allMembers: Member[], opts?: { tenHo?: string }): Pha
   const coMuc = members.filter((m) => coMucRieng(m, byId));
   const goc = coMuc
     .filter((m) => !(m.id_bo && byId.has(m.id_bo)))
-    .sort((a, b) => (a.doi || 99) - (b.doi || 99) || bySibling(a, b));
+    .sort((a, b) => a.doi - b.doi || bySibling(a, b));
 
   // Duyệt cây theo chiều sâu để lấy thứ tự cành; chống vòng lặp bằng tập đã thăm.
   const thuTuCanh = new Map<string, number>();
@@ -181,7 +184,7 @@ export function buildPhaKy(allMembers: Member[], opts?: { tenHo?: string }): Pha
   }
 
   const cacDoi: PhaKyDoi[] = [...theoDoi.keys()]
-    .sort((a, b) => (a || 9999) - (b || 9999))
+    .sort((a, b) => a - b)
     .map((doi) => {
       const ds = theoDoi.get(doi)!;
       const chuaNoi = (m: Member) => Boolean(m.id_bo) && !byId.has(m.id_bo);
@@ -204,7 +207,7 @@ export function buildPhaKy(allMembers: Member[], opts?: { tenHo?: string }): Pha
           ...nguoi(m),
           stt: i + 1,
           doi,
-          vaiTroNhan: m.vai_tro === 'con_gai' ? 'Con gái' : m.vai_tro === 'vo_dau' ? 'Con dâu' : 'Con trai',
+          vaiTroNhan: m.doi === 0 ? 'Thủy tổ' : m.doi === 1 && m.vai_tro === 'xuat_dinh' ? 'Cụ Tổ' : m.vai_tro === 'con_gai' ? 'Con gái' : m.vai_tro === 'vo_dau' ? 'Con dâu' : 'Con trai',
           bo: lienKet(bo),
           me: lienKet(me),
           vo: vo.map((w, k) => ({ ...nguoi(w), nhan: nhanVo(k + 1, vo.length) })),
@@ -224,14 +227,15 @@ export function buildPhaKy(allMembers: Member[], opts?: { tenHo?: string }): Pha
     tong,
     conSong: members.filter((m) => m.trang_thai === 'con_song').length,
     daMat,
+    chuaRo: members.filter((m) => m.trang_thai === 'chua_ro').length,
     soDoi: cacDoi.filter((d) => d.doi > 0).length,
   };
 }
 
 /** Dòng năm: "1937 – 2005", "Sinh 1937", "1937 – ?", "Mất 2005" hoặc ''. */
-export function dongNam(n: Pick<PhaKyNguoi, 'namSinh' | 'namMat' | 'daMat'>): string {
+export function dongNam(n: Pick<PhaKyNguoi, 'namSinh' | 'namMat' | 'daMat' | 'chuaRo'>): string {
   if (n.namSinh && n.namMat) return `${n.namSinh} – ${n.namMat}`;
-  if (n.namSinh) return n.daMat ? `${n.namSinh} – ?` : `Sinh ${n.namSinh}`;
+  if (n.namSinh) return n.daMat ? `${n.namSinh} – ?` : n.chuaRo ? `Sinh ${n.namSinh} – chưa xác nhận` : `Sinh ${n.namSinh}`;
   if (n.namMat) return `Mất ${n.namMat}`;
   return '';
 }
