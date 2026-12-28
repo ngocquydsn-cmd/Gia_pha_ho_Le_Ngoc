@@ -15,8 +15,8 @@ export const DATA_RULES = [
   { code: 'R1', level: 'block', label: 'Hai người đang trùng mã, cần kiểm tra lại', shortLabel: 'Trùng người' },
   { code: 'R2', level: 'block', label: 'Bố, mẹ hoặc chồng chưa nối đúng người', shortLabel: 'Chưa nối đúng người thân' },
   { code: 'R3', level: 'block', label: 'Đời con và đời vợ chưa khớp bố mẹ/chồng', shortLabel: 'Sai đời' },
-  { code: 'R4', level: 'warn', label: 'Chưa gán đủ bố mẹ (trừ Cụ Tổ)', shortLabel: 'Chưa đủ bố mẹ' },
-  { code: 'R5a', level: 'block', label: 'Người đời 1–3 đang ghi còn sống, cần sửa', shortLabel: 'Đời đầu ghi còn sống' },
+  { code: 'R4', level: 'warn', label: 'Chưa gán đủ bố mẹ (trừ Thủy tổ/Cụ Tổ)', shortLabel: 'Chưa đủ bố mẹ' },
+  { code: 'R5a', level: 'block', label: 'Thủy tổ/đời 1–3 ghi còn sống không hợp lý, cần sửa', shortLabel: 'Đời đầu ghi còn sống' },
   { code: 'R5b', level: 'warn', label: 'Người còn sống quá lâu, cần xác nhận lại', shortLabel: 'Tuổi thọ cần xác nhận' },
   { code: 'R6', level: 'warn', label: 'Năm sinh, năm mất của con và bố chưa hợp lý', shortLabel: 'Năm sinh/mất chưa hợp lý' },
   { code: 'R7', level: 'block', label: 'Quan hệ bố con đang nối vòng, cần sửa', shortLabel: 'Nối vòng bố con' },
@@ -42,11 +42,12 @@ export function computeDataStats(members) {
   const total = members.length;
   const alive = members.filter((m) => m.trang_thai === 'con_song').length;
   const dead = members.filter((m) => m.trang_thai === 'da_mat').length;
+  const unknown = members.filter((m) => m.trang_thai === 'chua_ro' || m.trang_thai === '' || m.trang_thai == null).length;
   const martyrs = members.filter((m) =>
     String(m.ghi_chu ?? '').toUpperCase().includes('LIỆT SỸ'),
   ).length;
   const generations = total ? Math.max(...members.map((m) => num(m.doi) || 0)) : 0;
-  return { total, alive, dead, martyrs, generations };
+  return { total, alive, dead, unknown, martyrs, generations };
 }
 
 /**
@@ -61,6 +62,7 @@ export function checkStatsConsistency(members, stats, scopeMembers) {
     ['total', 'Tổng người'],
     ['alive', 'Còn sống'],
     ['dead', 'Đã mất'],
+    ['unknown', 'Chưa xác nhận'],
   ];
   for (const [key, label] of pairs) {
     if (stats && stats[key] !== undefined && Number(stats[key]) !== expected[key]) {
@@ -174,9 +176,12 @@ export function checkDataRules(members, opts = {}) {
           }
         }
       }
-    } else if (doi > 1) {
+    } else if (doi === 0) {
+      if (m.vai_tro !== 'xuat_dinh') push('R2', m, 'Thủy tổ (doi=0) phải là suất đinh.');
+      if (m.id_bo || m.id_me) push('R2', m, 'Thủy tổ (doi=0) không nối bố/mẹ.');
+    } else if (doi >= 1) {
       if (!m.id_bo) {
-        push('R2', m, `Đời ${doi} chưa nối bố/mẹ.`);
+        if (doi > 1) push('R2', m, `Đời ${doi} chưa nối bố/mẹ.`);
       } else {
         const father = byId.get(m.id_bo);
         if (!father) push('R2', m, 'Người thân đã nối không tồn tại.');
@@ -221,7 +226,7 @@ export function checkDataRules(members, opts = {}) {
     // vì bố mẹ vợ không nằm trong cây; con nối theo mẹ thì mẹ là người ở
     // id_bo, bố ngoài họ nên không cảnh báo thiếu bố) ---
     if (m.vai_tro === 'xuat_dinh' || m.vai_tro === 'con_gai') {
-      const isCuTo = m.vai_tro === 'xuat_dinh' && doi === 1;
+      const isCuTo = m.vai_tro === 'xuat_dinh' && doi <= 1; // Thủy tổ doi=0 + Cụ Tổ đời 1
       const parentLink = m.id_bo ? byId.get(m.id_bo) : null;
       const motherLink = parentLink?.vai_tro === 'con_gai';
       const missingFather = !m.id_bo;
@@ -251,8 +256,16 @@ export function checkDataRules(members, opts = {}) {
 
     // --- R5: còn sống theo đời/tuổi ---
     if (m.trang_thai === 'con_song') {
-      if (doi >= 1 && doi <= 3) {
-        push('R5a', m, `Đời ${doi} không được ghi còn sống.`);
+      const byEarly = extractYear(m.nam_sinh);
+      const ageEarly = byEarly ? nowYear - byEarly : null;
+      if (doi === 0) {
+        push('R5a', m, 'Thủy tổ không được ghi còn sống.');
+      } else if (doi >= 1 && doi <= 3 && (ageEarly === null || ageEarly > 110)) {
+        push('R5a', m, `Đời ${doi} ghi còn sống${byEarly ? ` (sinh ${byEarly}, khoảng ${ageEarly} tuổi)` : ' (chưa có năm sinh)'} — không hợp lý, cần sửa/xác nhận.`);
+      } else if (doi >= 1 && doi <= 3) {
+        // Có năm sinh và tuổi còn khả thi (vd sinh 1920/1934 theo phả cũ):
+        // không chặn, chỉ cảnh báo xác nhận trạng thái hiện tại.
+        push('R5b', m, `Đời ${doi} đang ghi còn sống (sinh ${byEarly}, khoảng ${ageEarly} tuổi) — cần cả họ xác nhận trạng thái hiện tại.`);
       } else {
         const by = extractYear(m.nam_sinh);
         const age = by ? nowYear - by : null;

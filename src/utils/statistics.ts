@@ -11,6 +11,8 @@ export interface GenealogyStatistics {
   total: number;
   alive: number;
   deceased: number;
+  /** Chưa xác nhận còn sống/đã mất (chua_ro) — không tính vào alive/deceased. */
+  unknown: number;
   martyrs: Member[];
   /** Tổng theo cột, cộng dồn từ từng đời — không ghi cứng số. */
   totals: GenerationStats;
@@ -18,6 +20,8 @@ export interface GenealogyStatistics {
   deceasedTotals: GenerationStats;
   /** Còn sống theo cột (người hiển thị); cộng 3 cột = alive. */
   aliveTotals: GenerationStats;
+  /** Chưa xác nhận theo cột; cộng 3 cột = unknown. */
+  unknownTotals: GenerationStats;
   byGeneration: [number, GenerationStats][];
 }
 
@@ -32,7 +36,7 @@ function isMartyr(m: Member): boolean {
  * Bất biến phải luôn đúng:
  * - totals.xuat_dinh + totals.vo_dau + totals.con_gai === total
  * - tổng các hàng đời === total
- * - alive + deceased === total
+ * - alive + deceased + unknown === total
  * - mỗi cột: aliveTotals + deceasedTotals === totals (23/12/2026:
  *   thêm hàng Đã mất và Còn sống ngay dưới hàng Tổng)
  */
@@ -40,21 +44,25 @@ export function computeStatistics(members: Member[]): GenealogyStatistics {
   const byGeneration = new Map<number, GenerationStats>();
   let alive = 0;
   let deceased = 0;
+  let unknown = 0;
   const martyrs: Member[] = [];
   const aliveTotals: GenerationStats = { xuat_dinh: 0, vo_dau: 0, con_gai: 0 };
   const deceasedTotals: GenerationStats = { xuat_dinh: 0, vo_dau: 0, con_gai: 0 };
+  const unknownTotals: GenerationStats = { xuat_dinh: 0, vo_dau: 0, con_gai: 0 };
 
   const visible = members.filter(isPrintVisible);
   for (const m of visible) {
     const isAlive = m.trang_thai === 'con_song';
+    const isUnknown = m.trang_thai === 'chua_ro';
     if (isAlive) alive++;
+    else if (isUnknown) unknown++;
     else deceased++;
     if (isMartyr(m)) martyrs.push(m);
     if (!byGeneration.has(m.doi)) {
       byGeneration.set(m.doi, { xuat_dinh: 0, vo_dau: 0, con_gai: 0 });
     }
     const g = byGeneration.get(m.doi)!;
-    const byStatus = isAlive ? aliveTotals : deceasedTotals;
+    const byStatus = isAlive ? aliveTotals : isUnknown ? unknownTotals : deceasedTotals;
     if (m.vai_tro === 'xuat_dinh') { g.xuat_dinh++; byStatus.xuat_dinh++; }
     else if (m.vai_tro === 'vo_dau') { g.vo_dau++; byStatus.vo_dau++; }
     else { g.con_gai++; byStatus.con_gai++; }
@@ -75,10 +83,12 @@ export function computeStatistics(members: Member[]): GenealogyStatistics {
     total: visible.length,
     alive,
     deceased,
+    unknown,
     martyrs,
     totals,
     deceasedTotals,
     aliveTotals,
+    unknownTotals,
     byGeneration: [...byGeneration.entries()].sort((a, b) => a[0] - b[0]),
   };
 }

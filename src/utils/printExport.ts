@@ -1,4 +1,4 @@
-import { Member } from '../types/genealogy';
+import { Member, doiLabel } from '../types/genealogy';
 import { layoutPoster, measurePoster, posterChosenOptions, POSTER_MM, KHUNG_IN_CO_SAN_CHU, type PosterLayoutOptions } from './posterLayout';
 import { POSTER_FONTS } from './posterFonts';
 import { drawPoster } from './posterDraw';
@@ -114,7 +114,7 @@ export function getScopeLabel(scope: PrintScope, members: Member[]): string {
   if (scope.kind === 'poster') return 'Khổ lớn 120×240 mẫu (đủ đời)';
   if (scope.kind === 'oneGen') return `Chỉ Đời ${scope.doi ?? ''} (khổ 120×240)`;
   const root = members.find((m) => m.id === scope.branchRootId);
-  return root ? `Chi ${normalizeHoTen(root.ho_ten)} (Đời ${root.doi})` : 'Theo chi';
+  return root ? `Chi ${normalizeHoTen(root.ho_ten)} (${doiLabel(root.doi)})` : 'Theo chi';
 }
 
 export function filterMembersForScope(allMembers: Member[], scope: PrintScope): Member[] {
@@ -608,7 +608,7 @@ function drawFamilyCard(
   ctx.textAlign = 'left';
   // Ngày giỗ không hiện trên thanh tiêu đề — chuẩn hóa pill "Giỗ X" bên phải
   // dòng tên như dòng vợ (anh dặn 11/12).
-  const headerText = `Đời ${m.doi} • ${card.isFounder ? 'CỤ TỔ' : standalone ? 'Con dâu' : m.vai_tro === 'vo_dau' ? 'Vợ/Dâu' : `Thứ ${m.thu_tu}`}`;
+  const headerText = m.doi === 0 ? 'THỦY TỔ' : `${doiLabel(m.doi)} • ${card.isFounder ? 'CỤ TỔ' : standalone ? 'Con dâu' : m.vai_tro === 'vo_dau' ? 'Vợ/Dâu' : `Thứ ${m.thu_tu}`}`;
   const headerAvail = hw - 16 * k;
   ctx.fillText(truncateTo(ctx, headerText, headerAvail), hx + 8 * k, hy + hh / 2);
   ctx.textAlign = 'left';
@@ -811,10 +811,11 @@ export async function renderPrintCanvas(
   const minDoi = Math.min(...filtered.map((m) => m.doi));
   const alive = filtered.filter((m) => m.trang_thai === 'con_song').length;
   const dead = filtered.filter((m) => m.trang_thai === 'da_mat').length;
+  const unknown = filtered.filter((m) => m.trang_thai === 'chua_ro').length;
   const martyrs = filtered.filter(isMartyr).length;
   // Mục 4: bản in ghi thêm tiến độ xác nhận cả họ (tổng tính từ dữ liệu thật).
   const confirmedCount = members.filter((m) => m.xac_nhan === 'da_xac_nhan').length;
-  const statsText = `Tổng ${peopleCount} người • ${maxDoi - minDoi + 1} đời • Còn sống ${alive} • Đã mất ${dead} • Liệt sỹ ${martyrs} • Đã xác nhận ${confirmedCount}/${members.length}`;
+  const statsText = `Tổng ${peopleCount} người • ${maxDoi - minDoi + 1} đời • Còn sống ${alive} • Đã mất ${dead}${unknown > 0 ? ` • Chưa xác nhận ${unknown}` : ''} • Liệt sỹ ${martyrs} • Đã xác nhận ${confirmedCount}/${members.length}`;
 
   // Kích thước ảnh (đơn vị bố cục): lề trên 48 + đầu ảnh (dải cuộn + thống kê
   // + chú giải + vạch phân cách = bannerH + 86) + khoảng cách 48 + cây + chân
@@ -981,7 +982,7 @@ export async function renderPrintCanvas(
   ctx.textAlign = 'center';
   ctx.textBaseline = 'top';
   ctx.fillText(
-    `Dữ liệu đến ${dateStr} ${timeStr}, ${peopleCount} người • Còn sống ${alive} • Đã mất ${dead} • Đã xác nhận ${confirmedCount}/${members.length} • Phạm vi: ${label}`,
+    `Dữ liệu đến ${dateStr} ${timeStr}, ${peopleCount} người • Còn sống ${alive} • Đã mất ${dead}${unknown > 0 ? ` • Chưa xác nhận ${unknown}` : ''} • Đã xác nhận ${confirmedCount}/${members.length} • Phạm vi: ${label}`,
     totalW / 2,
     cy + margin + treeH + 16,
   );

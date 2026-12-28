@@ -47,7 +47,8 @@ export const XAC_NHAN_LABELS: Record<XacNhanStatus, string> = {
   tranh_chap: 'Tranh chấp — chờ Admin phân xử',
 };
 export type GioiTinh = 'Nam' | 'Nu';
-export type TrangThai = 'con_song' | 'da_mat';
+/** chua_ro: chưa xác nhận còn sống/đã mất — file CSV/Excel để trống ô trang_thai. */
+export type TrangThai = 'con_song' | 'da_mat' | 'chua_ro';
 
 export interface Member {
   id: string;
@@ -277,8 +278,18 @@ export const VAI_TRO_LABELS: Record<VaiTro, string> = {
 };
 
 /** Cụ Tổ: người suất đinh đời 1 (gốc dòng tộc, không phải "con thứ" của ai). */
+/** Thủy tổ: suất đinh doi=0, đứng trên đời 1, không thuộc đời nào. */
+export function isThuyTo(m: Pick<Member, 'vai_tro' | 'doi'>): boolean {
+  return m.vai_tro === 'xuat_dinh' && m.doi === 0;
+}
+
 export function isCuTo(m: Pick<Member, 'vai_tro' | 'doi'>): boolean {
   return m.vai_tro === 'xuat_dinh' && m.doi === 1;
+}
+
+/** Nhãn đời: doi=0 là Thủy tổ (không hiện "Đời 0"). */
+export function doiLabel(doi: number): string {
+  return doi === 0 ? 'Thủy tổ' : `Đời ${doi}`;
 }
 
 /** Vợ của Cụ Tổ: vợ đời 1 có chồng. */
@@ -292,6 +303,7 @@ export function isVoCuTo(m: Pick<Member, 'vai_tro' | 'doi' | 'id_chong'>): boole
  * Dữ liệu nội bộ vẫn là xuat_dinh/vo_dau nên đếm màu/thống kê không đổi.
  */
 export function vaiTroHienThi(m: Pick<Member, 'vai_tro' | 'doi' | 'id_chong'>): string {
+  if (isThuyTo(m)) return 'Thủy tổ';
   if (isCuTo(m)) return 'Cụ Tổ';
   if (isVoCuTo(m)) return 'Vợ Cụ Tổ';
   return VAI_TRO_LABELS[m.vai_tro];
@@ -299,6 +311,7 @@ export function vaiTroHienThi(m: Pick<Member, 'vai_tro' | 'doi' | 'id_chong'>): 
 
 /** Dòng thứ tự trong chi tiết: Cụ Tổ không có "Con thứ", vợ Cụ Tổ ghi rõ. */
 export function thuTuHienThi(m: Pick<Member, 'vai_tro' | 'doi' | 'id_chong' | 'thu_tu'>): string {
+  if (isThuyTo(m)) return 'Thủy tổ dòng tộc';
   if (isCuTo(m)) return 'Cụ Tổ dòng tộc';
   if (isVoCuTo(m)) return m.thu_tu > 1 ? `Vợ thứ ${m.thu_tu} của Cụ Tổ` : 'Vợ Cụ Tổ';
   if (m.vai_tro === 'vo_dau' && m.id_chong) return `Vợ thứ ${m.thu_tu}`;
@@ -309,7 +322,13 @@ export function thuTuHienThi(m: Pick<Member, 'vai_tro' | 'doi' | 'id_chong' | 't
 export const TRANG_THAI_LABELS: Record<TrangThai, string> = {
   con_song: 'Còn sống',
   da_mat: 'Đã mất',
+  chua_ro: 'Chưa xác nhận',
 };
+
+/** Giá trị ghi ra file CSV: chua_ro để trống để họ xác nhận sau. */
+export function trangThaiFileValue(t: TrangThai): string {
+  return t === 'chua_ro' ? '' : t;
+}
 
 /** Nhật ký sửa (member_changes): nguồn của một lần ghi members. */
 export type ChangeSource =

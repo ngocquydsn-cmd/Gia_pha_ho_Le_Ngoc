@@ -2,6 +2,7 @@
 // File tổng chỉ nhận "chỗ gắn" (slot); toàn bộ giao diện nằm ở đây.
 import { Check, Link2, Network, Route } from 'lucide-react';
 import type { Member } from '../../types/genealogy';
+import { doiLabel } from '../../types/genealogy';
 import { calculateVietnameseKinship } from '../../utils/genealogyRules';
 
 const nutPhu =
@@ -68,7 +69,7 @@ export function ToiLaAiTrongChiTiet({
         <div className="text-sky-900">Chưa tính được xưng hô với bạn (thiếu bố mẹ hoặc chồng trên cây).</div>
       )}
       <div className="text-xs text-sky-800 mt-1">
-        Bạn là: {toi.ho_ten} (Đời {toi.doi})
+        Bạn là: {toi.ho_ten} ({doiLabel(toi.doi)})
       </div>
       <div className="mt-2 flex flex-wrap gap-2">
         <button

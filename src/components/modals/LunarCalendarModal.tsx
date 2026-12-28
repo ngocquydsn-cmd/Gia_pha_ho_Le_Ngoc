@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Calendar, ChevronDown, ChevronUp, Flame, Search, X } from 'lucide-react';
 import { Member } from '../../types/genealogy';
+import { doiLabel } from '../../types/genealogy';
 import { buildLunarAnniversaryCalendar, LUNAR_MONTH_NAMES } from '../../utils/genealogyRules';
 import type { GioRemindDays } from '../../utils/gioReminder';
 import { GioReminderPanel } from '../common/GioReminderPanel';
@@ -162,7 +163,7 @@ export const LunarCalendarModal: React.FC<LunarCalendarModalProps> = ({
                             {item.member.ho_ten}
                           </div>
                           <div className="text-xs text-stone-500 truncate">
-                            Đời {item.member.doi}
+                            {doiLabel(item.member.doi)}
                             {item.spouseOrFatherInfo ? `• ${item.spouseOrFatherInfo}` : ''}
                             {item.member.ngay_mat ? `• Mất: ${item.member.ngay_mat}` : ''}
                           </div>
@@ -229,7 +230,7 @@ export const LunarCalendarModal: React.FC<LunarCalendarModalProps> = ({
                       <div>
                         <div className="font-bold text-stone-800">{m.ho_ten}</div>
                         <div className="text-[11px] text-stone-500">
-                          Đời {m.doi} • {m.ngay_mat ? `Mất: ${m.ngay_mat}` : 'Chưa rõ ngày mất'}
+                          {doiLabel(m.doi)} • {m.ngay_mat ? `Mất: ${m.ngay_mat}` : 'Chưa rõ ngày mất'}
                         </div>
                       </div>
                       <span className="text-[11px] text-red-700 font-semibold">Bổ sung</span>

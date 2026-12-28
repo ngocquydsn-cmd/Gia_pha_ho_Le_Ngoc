@@ -160,7 +160,7 @@ const sheet2Xml = strFromU8(zip['xl/worksheets/sheet2.xml']);
 const sheet1Xml = strFromU8(zip['xl/worksheets/sheet1.xml']);
 check(/name="Danh_sach_chon"[^>]*state="hidden"/.test(workbookXml), 'Danh_sach_chon chưa ẩn');
 check((sheet2Xml.match(/<dataValidation /g) ?? []).length > 100, 'thiếu dropdown theo vai trò từng dòng');
-check(sheet2Xml.includes('INDIRECT(IF(OR($C') && sheet2Xml.includes('DS_Rong') && sheet2Xml.includes('Cụ Tổ,Con trai,Con gái,Vợ,Con dâu chưa rõ chồng'), 'dropdown ID theo vai trò sai');
+check(sheet2Xml.includes('INDIRECT(IF(OR($C') && sheet2Xml.includes('DS_Rong') && sheet2Xml.includes('Thủy tổ,Cụ Tổ,Con trai,Con gái,Vợ,Con dâu chưa rõ chồng'), 'dropdown ID theo vai trò sai');
 check(sheet2Xml.includes('<sheetProtection') && sheet2Xml.includes('<conditionalFormatting'), 'thiếu khóa sheet/tô đỏ tự động theo vai trò');
 check(workbookXml.includes('name="DS_Bo"') && workbookXml.includes('name="DS_Chong"') && workbookXml.includes('name="DS_Rong"'), 'thiếu defined name danh sách chọn theo vai trò');
 check(strFromU8(zip['xl/styles.xml']).includes('FFF8696B'), 'thiếu fill đỏ ô khóa');
@@ -214,7 +214,7 @@ console.log(`File thật ${outPath}: ${sel.members.length} người, nhập lạ
   const tabPath = existsSync('src/components/AdminBranchEditorTab.tsx') ? 'src/components/AdminBranchEditorTab.tsx' : 'src/components/admin/AdminBranchEditorTab.tsx';
   const tab = readFileSync(tabPath, 'utf8');
   check(tab.includes("col === 'id_me' && (merged.vai_tro === 'vo_dau' || Number(merged.doi) <= 1)"), 'Bảng Excel nhanh: ô Mẹ của vợ/con dâu/Cụ Tổ chưa để trống');
-  check(tab.includes("col === 'id_bo' && (merged.vai_tro === 'vo_dau' || Number(merged.doi) <= 1)"), 'Bảng Excel nhanh: ô Bố của con dâu/Cụ Tổ chưa để trống');
+  check(tab.includes("col === 'id_bo' && (merged.vai_tro === 'vo_dau' || Number(merged.doi) === 0)"), 'Bảng Excel nhanh: ô Bố của con dâu/Cụ Tổ chưa để trống');
   check(tab.includes("col === 'id_chong' && merged.vai_tro !== 'vo_dau'"), 'Bảng Excel nhanh: ô Chồng của con trai/con gái/Cụ Tổ chưa để trống');
   check(tab.includes('bg-[#F8696B]') && tab.includes('Ô đỏ đã khóa theo vai trò'), 'Bảng Excel nhanh: ô quan hệ không thuộc vai trò chưa đỏ khóa');
   check(!tab.includes('-- Chưa nối --') && !tab.includes('-- Chưa gán mẹ --'), 'Bảng Excel nhanh: còn chữ Chưa nối/Chưa gán mẹ');

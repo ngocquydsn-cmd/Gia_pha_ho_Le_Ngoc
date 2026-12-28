@@ -5,6 +5,8 @@ interface OrderNumberInputProps {
   onCommit: (value: number) => void;
   className?: string;
   ariaLabel?: string;
+  /** Giá trị nhỏ nhất (Đời cho phép 0 = Thủy tổ; Thứ tự vẫn từ 1). */
+  min?: number;
 }
 
 /**
@@ -17,20 +19,21 @@ export const OrderNumberInput: React.FC<OrderNumberInputProps> = ({
   onCommit,
   className,
   ariaLabel,
+  min = 1,
 }) => {
-  const [text, setText] = useState(String(value || 1));
+  const [text, setText] = useState(String(value ?? min));
   const inputRef = useRef<HTMLInputElement>(null);
 
   // Đồng bộ khi giá trị ngoài thay đổi (đổi người, dịch thứ tự...) mà ô không đang gõ.
   useEffect(() => {
     if (document.activeElement !== inputRef.current) {
-      setText(String(value || 1));
+      setText(String(value ?? min));
     }
   }, [value]);
 
   const normalize = () => {
     const parsed = parseInt(text, 10);
-    const next = Number.isFinite(parsed) && parsed >= 1 ? parsed : value || 1;
+    const next = Number.isFinite(parsed) && parsed >= min ? parsed : value ?? min;
     setText(String(next));
     if (next !== value) onCommit(next);
   };
@@ -48,7 +51,7 @@ export const OrderNumberInput: React.FC<OrderNumberInputProps> = ({
         const raw = e.target.value.replace(/[^0-9]/g, '');
         setText(raw);
         const parsed = parseInt(raw, 10);
-        if (Number.isFinite(parsed) && parsed >= 1) onCommit(parsed);
+        if (Number.isFinite(parsed) && parsed >= min) onCommit(parsed);
       }}
       onBlur={normalize}
       onKeyDown={(e) => {

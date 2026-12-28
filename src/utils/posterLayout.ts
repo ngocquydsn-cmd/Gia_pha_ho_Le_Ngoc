@@ -199,7 +199,7 @@ export function posterLifeParts(m: Member, deDo = false): string[] {
   if (yB && dM) return [`${yB} –`, dM];
   if (yB) return [`${yB} –`];
   if (dM) return [`– ${dM}`];
-  const gio = m.trang_thai === 'con_song' ? '' : posterGioText(m.ngay_gio_am);
+  const gio = m.trang_thai === 'da_mat' ? posterGioText(m.ngay_gio_am) : '';
   return gio ? [gio] : [];
 }
 export function posterLifeText(m: Member, deDo = false): string {

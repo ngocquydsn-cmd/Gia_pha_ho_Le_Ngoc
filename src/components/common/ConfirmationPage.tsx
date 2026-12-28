@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { ArrowLeft, Check, Pencil, Search, ShieldCheck, X } from 'lucide-react';
 import type { Member, PendingRequest } from '../../types/genealogy';
+import { doiLabel } from '../../types/genealogy';
 import { XAC_NHAN_LABELS, vaiTroHienThi } from '../../types/genealogy';
 import { branchMembers, confirmerLabel, untickNote } from '../../utils/confirmation';
 import { chiNam } from '../../utils/genealogyRules';
@@ -114,7 +115,7 @@ export function ConfirmationPage({
           </h1>
           {root ? (
             <p className="mt-1 text-sm text-amber-100/90">
-              Chi của <strong>{root.ho_ten}</strong> (Đời {root.doi}) — {branch.length} người gồm
+              Chi của <strong>{root.ho_ten}</strong> ({doiLabel(root.doi)}) — {branch.length} người gồm
               con cháu và vợ của họ. Đã xác nhận {counts.da_xac_nhan}/{branch.length} • Chưa
               xác nhận {counts.chua}.
             </p>
@@ -212,8 +213,8 @@ export function ConfirmationPage({
                       )}
                     </h2>
                     <p className="text-xs text-stone-500">
-                      Đời {m.doi} • {vaiTroHienThi(m)} •{' '}
-                      {m.trang_thai === 'da_mat' ? 'Đã mất' : 'Còn sống'}
+                      {doiLabel(m.doi)} • {vaiTroHienThi(m)} •{' '}
+                      {m.trang_thai === 'da_mat' ? 'Đã mất' : m.trang_thai === 'chua_ro' ? 'Chưa xác nhận' : 'Còn sống'}
                       {father ? ` • Con của ${father.ho_ten}` : ''}
                       {husband ? ` • Vợ của ${husband.ho_ten}` : ''}
                     </p>

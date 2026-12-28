@@ -5,6 +5,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Search, X } from 'lucide-react';
 import type { Member } from '../../types/genealogy';
+import { doiLabel } from '../../types/genealogy';
 import { PersonIndex, PersonInfo, searchPeople, tenDep } from '../../utils/lineage';
 
 export interface PersonPickerProps {
@@ -33,7 +34,7 @@ export const PersonRow: React.FC<{ info: PersonInfo; active?: boolean }> = ({ in
         <span className={`font-bold text-[16px] ${active ? 'text-red-900' : 'text-stone-900'}`}>{tenDep(m)}</span>
         {m.biet_danh ? <span className="text-[14px] text-stone-600">({m.biet_danh})</span> : null}
         {m.nam_sinh ? <span className="text-[13px] text-stone-500">s. {m.nam_sinh}</span> : null}
-        <span className="text-[12px] px-1.5 rounded bg-stone-100 text-stone-600">Đời {m.doi}</span>
+        <span className="text-[12px] px-1.5 rounded bg-stone-100 text-stone-600">{doiLabel(m.doi)}</span>
         {info.trungTen ? (
           <span className="text-[12px] px-1.5 rounded bg-amber-100 text-amber-800 font-semibold">trùng tên</span>
         ) : null}

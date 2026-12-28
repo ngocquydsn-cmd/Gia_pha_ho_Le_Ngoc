@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowLeftRight, Users, X } from 'lucide-react';
 import { Member } from '../../types/genealogy';
+import { doiLabel } from '../../types/genealogy';
 import { calculateVietnameseKinship } from '../../utils/genealogyRules';
 
 interface KinshipModalProps {
@@ -127,7 +128,7 @@ export const KinshipModal: React.FC<KinshipModalProps> = ({
               >
                 {optionsA.map((m) => (
                   <option key={m.id} value={m.id}>
-                    [Đời {m.doi}] {m.ho_ten} {m.nam_sinh ? `(${m.nam_sinh})` : ''}
+                    [{doiLabel(m.doi)}] {m.ho_ten} {m.nam_sinh ? `(${m.nam_sinh})` : ''}
                   </option>
                 ))}
               </select>
@@ -150,7 +151,7 @@ export const KinshipModal: React.FC<KinshipModalProps> = ({
               >
                 {optionsB.map((m) => (
                   <option key={m.id} value={m.id}>
-                    [Đời {m.doi}] {m.ho_ten} {m.nam_sinh ? `(${m.nam_sinh})` : ''}
+                    [{doiLabel(m.doi)}] {m.ho_ten} {m.nam_sinh ? `(${m.nam_sinh})` : ''}
                   </option>
                 ))}
               </select>
@@ -185,7 +186,7 @@ export const KinshipModal: React.FC<KinshipModalProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="bg-white rounded-lg p-3 border border-amber-200 shadow-2xs">
                   <div className="text-[11px] text-stone-500">
-                    <strong>{memberA.ho_ten}</strong> (Đời {memberA.doi}) gọi{' '}
+                    <strong>{memberA.ho_ten}</strong> ({doiLabel(memberA.doi)}) gọi{' '}
                     <strong>{memberB.ho_ten}</strong> là:
                   </div>
                   <div className="text-xl font-extrabold text-red-800 mt-1">{result.aCallsB}</div>
@@ -193,7 +194,7 @@ export const KinshipModal: React.FC<KinshipModalProps> = ({
 
                 <div className="bg-white rounded-lg p-3 border border-amber-200 shadow-2xs">
                   <div className="text-[11px] text-stone-500">
-                    <strong>{memberB.ho_ten}</strong> (Đời {memberB.doi}) gọi{' '}
+                    <strong>{memberB.ho_ten}</strong> ({doiLabel(memberB.doi)}) gọi{' '}
                     <strong>{memberA.ho_ten}</strong> là:
                   </div>
                   <div className="text-xl font-extrabold text-sky-800 mt-1">{result.bCallsA}</div>

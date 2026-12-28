@@ -29,6 +29,7 @@ import {
   isContactField,
   showsContactInfo,
 } from '../../types/genealogy';
+import { doiLabel } from '../../types/genealogy';
 
 interface ProposalModalProps {
   open: boolean;
@@ -483,7 +484,7 @@ export const ProposalModal: React.FC<ProposalModalProps> = ({
             <p className="text-xs text-red-100/90">
               {step === 'form' && activeMember ? (
                 <>
-                  Đối tượng gốc: <strong>{activeMember.ho_ten}</strong> (Đời {activeMember.doi})
+                  Đối tượng gốc: <strong>{activeMember.ho_ten}</strong> ({doiLabel(activeMember.doi)})
                 </>
               ) : (
                 addChooser && pickIntent === 'edit'
@@ -797,7 +798,7 @@ export const ProposalModal: React.FC<ProposalModalProps> = ({
               </div>
               <div className="text-lg font-extrabold leading-tight">{activeMember.ho_ten}</div>
               <div className="text-xs text-red-100">
-                Đời {activeMember.doi} • {vaiTroHienThi(activeMember)}
+                {doiLabel(activeMember.doi)} • {vaiTroHienThi(activeMember)}
                 {activeMember.nam_sinh ? ` • Sinh ${activeMember.nam_sinh}` : ''}
                 {activeMember.ngay_gio_am ? ` • Giỗ ${activeMember.ngay_gio_am}` : ''}
               </div>
@@ -1078,6 +1079,7 @@ export const ProposalModal: React.FC<ProposalModalProps> = ({
                         >
                           <option value="con_song">Còn sống</option>
                           <option value="da_mat">Đã mất</option>
+                          <option value="chua_ro">Chưa xác nhận</option>
                         </select>
                       ) : col === 'ghi_chu' ? (
                         <textarea
@@ -1167,7 +1169,7 @@ export const ProposalModal: React.FC<ProposalModalProps> = ({
                     onChange={(e) => setIdentityConfirmed(e.target.checked)}
                     className="w-6 h-6 mt-0.5 accent-red-800 cursor-pointer shrink-0"
                   />
-                  Tôi xác nhận đây là thay đổi đúng cho {activeMember.ho_ten} (Đời {activeMember.doi})
+                  Tôi xác nhận đây là thay đổi đúng cho {activeMember.ho_ten} ({doiLabel(activeMember.doi)})
                 </label>
               </div>
             )}

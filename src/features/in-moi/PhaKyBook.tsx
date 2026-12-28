@@ -129,7 +129,7 @@ export function PhaKyBook({ members, tenHo, onClose }: Props) {
         <div className="pha-ky-bia-tieu-de">GIA PHẢ HỌ {sach.tenHo}</div>
         <div className="pha-ky-bia-phu">Phả ký theo đời</div>
         <div className="pha-ky-bia-so">
-          {sach.tong} người · {sach.soDoi} đời · {sach.conSong} còn sống · {sach.daMat} đã mất
+          {sach.tong} người · {sach.soDoi} đời · {sach.conSong} còn sống · {sach.daMat} đã mất{sach.chuaRo > 0 ? ` · ${sach.chuaRo} chưa xác nhận` : ''}
         </div>
         <div className="pha-ky-bia-ngay">In ngày {ngayIn}</div>
 
@@ -138,7 +138,7 @@ export function PhaKyBook({ members, tenHo, onClose }: Props) {
           {sach.cacDoi.map((d) => (
             <li key={d.doi}>
               <a href={`#pk-doi-${d.doi}`} className="pha-ky-link">
-                {d.doi > 0 ? `Đời thứ ${d.doi}` : 'Chưa rõ đời'}
+                {d.doi > 0 ? `Đời thứ ${d.doi}` : 'Thủy tổ'}
               </a>{' '}
               <span className="pha-ky-so-nguoi">({d.soNguoi} người)</span>
             </li>
@@ -152,7 +152,7 @@ export function PhaKyBook({ members, tenHo, onClose }: Props) {
       {sach.cacDoi.map((d) => (
         <section key={d.doi} id={`pk-doi-${d.doi}`} className="pha-ky-trang pha-ky-doi">
           <h2 className="pha-ky-doi-tieu-de">
-            {d.doi > 0 ? `Đời thứ ${d.doi}` : 'Chưa rõ đời'}
+            {d.doi > 0 ? `Đời thứ ${d.doi}` : 'Thủy tổ'}
             <span className="pha-ky-so-nguoi"> · {d.soNguoi} người</span>
           </h2>
           {d.muc.map((m) => (

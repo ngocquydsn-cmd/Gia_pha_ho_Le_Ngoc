@@ -2,7 +2,7 @@ import { HelpButton } from '../modals/Guide';
 import { TRO_GIUP_THEO_O } from '../../content/huongDan';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Save, Trash2, X } from 'lucide-react';
-import { CSV_COLUMNS, CsvColumnKey, FIELD_LABELS, Member, vaiTroHienThi, isHiddenProfileField, isContactField, showsContactInfo, showsHusbandInfo } from '../../types/genealogy';
+import { CSV_COLUMNS, CsvColumnKey, FIELD_LABELS, Member, doiLabel, vaiTroHienThi, isHiddenProfileField, isContactField, showsContactInfo, showsHusbandInfo } from '../../types/genealogy';
 import { applyHoTenUpper, identityChangeWarnings, isRootRoleGenderChange, kiemNam } from '../../utils/genealogyRules';
 import { OrderNumberInput } from '../common/OrderNumberInput';
 import { PersonPicker } from '../common/PersonPicker';
@@ -155,8 +155,8 @@ export const AdminDirectEditModal: React.FC<AdminDirectEditModalProps> = ({
                     <label className="block font-bold text-stone-700 mb-1">{label}{fieldHelp(col)}</label>
                     <select
                       value={draft.vai_tro}
-                      disabled={!isNew && member?.doi === 1}
-                      title={!isNew && member?.doi === 1 ? 'Cụ Tổ đời 1: không đổi vai trò qua form sửa' : undefined}
+                      disabled={!isNew && (member?.doi ?? 99) <= 1}
+                      title={!isNew && (member?.doi ?? 99) <= 1 ? 'Thủy tổ/Cụ Tổ: không đổi vai trò qua form sửa' : undefined}
                       onChange={(e) => {
                         const vt = e.target.value as Member['vai_tro'];
                         setDraft((prev) =>
@@ -174,7 +174,7 @@ export const AdminDirectEditModal: React.FC<AdminDirectEditModalProps> = ({
                       }}
                       className="w-full px-2.5 py-1.5 border border-stone-300 rounded-lg bg-white font-semibold"
                     >
-                      <option value="xuat_dinh">{draft.doi === 1 ? 'Cụ Tổ (Đỏ)' : 'Con trai / Suất đinh (Đỏ)'}</option>
+                      <option value="xuat_dinh">{draft.doi === 0 ? 'Thủy tổ (Đỏ)' : draft.doi === 1 ? 'Cụ Tổ (Đỏ)' : 'Con trai / Suất đinh (Đỏ)'}</option>
                       <option value="vo_dau">{draft.doi === 1 ? 'Vợ Cụ Tổ (Đen)' : 'Vợ / Con dâu (Đen)'}</option>
                       <option value="con_gai">Con gái (Xanh)</option>
                     </select>
@@ -188,8 +188,8 @@ export const AdminDirectEditModal: React.FC<AdminDirectEditModalProps> = ({
                     <label className="block font-bold text-stone-700 mb-1">{label}{fieldHelp(col)}</label>
                     <select
                       value={draft.gioi_tinh}
-                      disabled={!isNew && member?.doi === 1}
-                      title={!isNew && member?.doi === 1 ? 'Cụ Tổ đời 1: không đổi giới tính qua form sửa' : undefined}
+                      disabled={!isNew && (member?.doi ?? 99) <= 1}
+                      title={!isNew && (member?.doi ?? 99) <= 1 ? 'Thủy tổ/Cụ Tổ: không đổi giới tính qua form sửa' : undefined}
                       onChange={(e) =>
                         setDraft((prev) =>
                           prev ? { ...prev, gioi_tinh: e.target.value as Member['gioi_tinh'] } : prev
@@ -227,6 +227,7 @@ export const AdminDirectEditModal: React.FC<AdminDirectEditModalProps> = ({
                     >
                       <option value="con_song">con_song (Còn sống)</option>
                       <option value="da_mat">da_mat (Đã mất)</option>
+                      <option value="chua_ro">Chưa xác nhận (để trống)</option>
                     </select>
                   </div>
                 );
@@ -314,7 +315,7 @@ export const AdminDirectEditModal: React.FC<AdminDirectEditModalProps> = ({
                       title={col === 'id_bo' ? `Chọn bố cho ${draft.ho_ten || 'người này'}` : `Chọn chồng cho ${draft.ho_ten || 'người này'}`}
                       placeholder={disabledPick ? 'Không dùng cho vai trò này' : '-- Chưa nối / Trống --'}
                       vaiTro={col === 'id_bo' ? ['xuat_dinh', 'con_gai'] : ['xuat_dinh']}
-                      defaultDoi={col === 'id_bo' ? (draft.doi > 1 ? draft.doi - 1 : null) : draft.doi || null}
+                      defaultDoi={col === 'id_bo' ? (draft.doi >= 1 ? draft.doi - 1 : null) : draft.doi}
                       excludeIds={new Set([draft.id])}
                       disabled={disabledPick && !draft[col]}
                     />
@@ -348,7 +349,8 @@ export const AdminDirectEditModal: React.FC<AdminDirectEditModalProps> = ({
                   <div key={col}>
                     <label className="block font-bold text-stone-700 mb-1">{label}{fieldHelp(col)}</label>
                     <OrderNumberInput
-                      value={Number(draft[col]) || 1}
+                      value={Number(draft[col]) || 0}
+                      min={col === 'doi' ? 0 : 1}
                       ariaLabel={label}
                       onCommit={(next) => setDraft((prev) => (prev ? { ...prev, [col]: next } : prev))}
                       className="w-full px-2.5 py-1.5 border border-stone-300 rounded-lg bg-white"
@@ -438,14 +440,14 @@ export const AdminDirectEditModal: React.FC<AdminDirectEditModalProps> = ({
               </div>
               <div className="text-lg font-extrabold leading-tight">{member.ho_ten}</div>
               <div className="text-xs text-red-100">
-                Đời {member.doi} • {vaiTroHienThi(member)}
+                {doiLabel(member.doi)} • {vaiTroHienThi(member)}
                 {member.nam_sinh ? ` • Sinh ${member.nam_sinh}` : ''}
                 {member.ngay_gio_am ? ` • Giỗ ${member.ngay_gio_am}` : ''}
               </div>
               <div className="text-[11px] text-red-200 mt-1">
                 Kiểm tra đúng người này trước khi sửa — chồng và vợ nằm chung một ô trên cây.
-                {member.doi === 1
-                  ? ' Cụ Tổ đời 1: vai trò và giới tính bị khóa, không đổi được qua form này.'
+                {member.doi <= 1
+                  ? ' Thủy tổ/Cụ Tổ: vai trò và giới tính bị khóa, không đổi được qua form này.'
                   : ''}
               </div>
             </div>
@@ -466,7 +468,7 @@ export const AdminDirectEditModal: React.FC<AdminDirectEditModalProps> = ({
           </div>
           {sameName.length > 0 ? (
             <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-[13px] text-amber-900">
-              <b>Đời {draft.doi} đã có {sameName.length} người cùng tên.</b> Kiểm tra có phải nhập trùng không:
+              <b>{doiLabel(draft.doi)} đã có {sameName.length} người cùng tên.</b> Kiểm tra có phải nhập trùng không:
               <ul className="list-disc ml-5 mt-1">
                 {sameName.map((m) => (
                   <li key={m.id}>
@@ -489,7 +491,7 @@ export const AdminDirectEditModal: React.FC<AdminDirectEditModalProps> = ({
 
           {rootBlocked && member && (
             <div className="p-3.5 rounded-xl bg-red-50 border-2 border-red-600 text-red-900 font-bold text-sm">
-              ⛔ Chặn lưu: không được đổi vai trò/giới tính của Cụ Tổ đời 1 ({member.ho_ten}). Nếu đang
+              ⛔ Chặn lưu: không được đổi vai trò/giới tính của Thủy tổ/Cụ Tổ ({member.ho_ten}). Nếu đang
               muốn sửa cho vợ của Cụ Tổ, hãy đóng form này và chọn đúng dòng tên của bà trong ô gia đình.
             </div>
           )}

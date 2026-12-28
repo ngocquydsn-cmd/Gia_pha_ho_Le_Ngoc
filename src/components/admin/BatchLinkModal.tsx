@@ -4,6 +4,7 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { Home, X } from 'lucide-react';
 import type { Member } from '../../types/genealogy';
+import { doiLabel } from '../../types/genealogy';
 import { PersonPicker } from '../common/PersonPicker';
 import { ChangeContextFields } from './ChangeContextFields';
 import { boDau, isUnlinked, PersonIndex, readTenBoMarker, removeTenBoMarker, tenDep } from '../../utils/lineage';
@@ -198,7 +199,7 @@ export const BatchLinkModal: React.FC<Props> = ({
                             <span className="font-bold">{tenDep(m)}</span>
                             {m.biet_danh ? <span className="text-stone-600"> ({m.biet_danh})</span> : null}
                             {m.nam_sinh ? <span className="text-stone-500"> · s. {m.nam_sinh}</span> : null}
-                            <span className="text-stone-500"> · Đời {m.doi}</span>
+                            <span className="text-stone-500"> · {doiLabel(m.doi)}</span>
                             {tb ? <span className="block text-[14px] text-amber-800">Tên bố đã ghi: {tb}</span> : null}
                           </span>
                         </label>

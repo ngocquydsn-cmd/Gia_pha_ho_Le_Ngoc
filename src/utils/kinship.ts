@@ -83,6 +83,7 @@ function ancestorTerm(n: number, q: Member, side: 'noi' | 'ngoai'): string {
   if (n === 3) return N.up3;
   if (n === 4) return N.up4;
   const doi = Number(q.doi);
+  if (doi === 0) return 'Thủy tổ';
   return N.upFar(n, Number.isFinite(doi) ? doi : undefined);
 }
 

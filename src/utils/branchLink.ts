@@ -4,6 +4,7 @@
 // Logic thuần ở đây để test được; giao diện ở BranchLinkPanel, ghi dữ liệu
 // vẫn qua màn So sánh + commitComparedChanges như mọi thao tác Admin khác.
 import type { Member } from '../types/genealogy';
+import { doiLabel } from '../types/genealogy';
 import { descendantIds } from './confirmation';
 import { boDau, removeTenBoMarker, tenDep } from './lineage';
 import { wivesOfHusband } from './wifeOrder';
@@ -44,7 +45,7 @@ export function branchHeads(members: Member[]): BranchHeadInfo[] {
   // Cụ Tổ cây chính: gốc đời 1 đông nhất. Không có gốc đời 1 (mới nhập một
   // chi riêng) thì mọi gốc đều là đầu chi cần nối.
   const founder = infos
-    .filter((i) => i.head.doi === 1 && i.head.vai_tro === 'xuat_dinh')
+    .filter((i) => i.head.doi <= 1 && i.head.vai_tro === 'xuat_dinh')
     .sort((a, b) => b.count - a.count || a.head.id.localeCompare(b.head.id))[0];
   return infos
     .filter((i) => i !== founder)
@@ -275,7 +276,7 @@ export function branchLinkDuplicateWarnings(
       (x) => fatherId && x.id_bo === fatherId && (!motherId || x.id_me === motherId),
     );
     const matchText = matches
-      .map((x) => `${tenDep(x)} (Đời ${x.doi}, ${yearsText(x)})`)
+      .map((x) => `${tenDep(x)} (${doiLabel(x.doi)}, ${yearsText(x)})`)
       .join('; ');
     warnings.push({
       kind: sameParents.length > 0 ? 'trung_bo_me' : 'trung_ten_nam',

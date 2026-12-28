@@ -142,7 +142,7 @@ function stripToDbMember(m: Member, ctx?: ChangeContext) {
     ho_ten: normalizeHoTen(m.ho_ten),
     vai_tro: m.vai_tro,
     gioi_tinh: m.gioi_tinh,
-    doi: Number(m.doi) || 1,
+    doi: Number.isFinite(Number(m.doi)) && Number(m.doi) >= 0 ? Number(m.doi) : 1,
     id_bo: m.id_bo ?? '',
     id_chong: m.id_chong ?? '',
     thu_tu: Number(m.thu_tu) || 1,
@@ -274,12 +274,16 @@ function normalizeMemberRow(row: any): Member {
     ho_ten: normalizeHoTen(row.ho_ten),
     vai_tro: ['xuat_dinh', 'vo_dau', 'con_gai'].includes(row.vai_tro) ? row.vai_tro : 'xuat_dinh',
     gioi_tinh: row.gioi_tinh === 'Nu' ? 'Nu' : 'Nam',
-    doi: Math.max(1, Number(row.doi) || 1),
+    doi: (() => { const d = Number(row.doi); return Number.isFinite(d) && d >= 0 ? d : 1; })(),
     id_bo: String(row.id_bo ?? '').trim(),
     id_chong: String(row.id_chong ?? '').trim(),
     thu_tu: Math.max(1, Number(row.thu_tu) || 1),
     trang_thai:
-      row.trang_thai === 'da_mat' || String(row.ngay_gio_am ?? '').trim() ? 'da_mat' : 'con_song',
+      row.trang_thai === 'da_mat' || String(row.ngay_gio_am ?? '').trim()
+        ? 'da_mat'
+        : row.trang_thai === 'chua_ro'
+          ? 'chua_ro'
+          : 'con_song',
     nam_sinh: String(row.nam_sinh ?? '').trim(),
     ngay_mat: String(row.ngay_mat ?? '').trim(),
     ngay_gio_am: String(row.ngay_gio_am ?? '').trim(),

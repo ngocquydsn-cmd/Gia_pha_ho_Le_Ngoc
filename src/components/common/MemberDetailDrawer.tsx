@@ -4,7 +4,7 @@ import type { Member, MemberChange, MemberMedia, MemberStory, PendingRequest, Us
 import { MemberMediaSections } from '../media/MemberMediaSections';
 import { GraveSection } from '../media/GraveSection';
 import { HelpButton } from '../modals/Guide';
-import { TRANG_THAI_LABELS, XAC_NHAN_LABELS, isCuTo, showsHusbandInfo, showsContactInfo, thuTuHienThi, vaiTroHienThi } from '../../types/genealogy';
+import { TRANG_THAI_LABELS, XAC_NHAN_LABELS, doiLabel, isCuTo, isThuyTo, showsHusbandInfo, showsContactInfo, thuTuHienThi, vaiTroHienThi } from '../../types/genealogy';
 import { confirmerLabel, untickNote } from '../../utils/confirmation';
 import { canRemindGio } from '../../utils/gioReminder';
 import { confirmationStatusBadgeClass } from './ConfirmationPage';
@@ -351,12 +351,12 @@ export function MemberDetailDrawer({
                 <p className="text-base text-white/90 italic truncate-vn">Thường gọi: {member.biet_danh}</p>
               ) : null}
               <p className="text-base text-white/85">
-                {vaiTroHienThi(member)} • Đời {member.doi} •{' '}
+                {vaiTroHienThi(member)} • {doiLabel(member.doi)} •{' '}
                 {TRANG_THAI_LABELS[member.trang_thai]}
               </p>
               <p className="text-base text-white/85">
                 {member.gioi_tinh === 'Nam' ? 'Nam' : 'Nữ'}
-                {isCuTo(member) ? ` • ${thuTuHienThi(displayMember)}` : ` • Thứ tự: ${thuTuHienThi(displayMember)}`}
+                {isCuTo(member) || isThuyTo(member) ? ` • ${thuTuHienThi(displayMember)}` : ` • Thứ tự: ${thuTuHienThi(displayMember)}`}
               </p>
             </div>
           </div>
@@ -994,7 +994,7 @@ export function MemberDetailDrawer({
           />
           <p className="mt-3 text-white font-bold text-base">{member.ho_ten}</p>
           <p className="text-white/70 text-base">
-            Đời {member.doi} • {vaiTroHienThi(member)}
+            {doiLabel(member.doi)} • {vaiTroHienThi(member)}
           </p>
         </div>
       )}

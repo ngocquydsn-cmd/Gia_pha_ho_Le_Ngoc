@@ -27,6 +27,7 @@ import {
   isContactField,
   showsContactInfo,
 } from '../../types/genealogy';
+import { doiLabel } from '../../types/genealogy';
 import { CompareChangesModal } from './CompareChangesModal';
 import { OrderNumberInput } from '../common/OrderNumberInput';
 import { buildMemberDiff, SelectedWritePlan } from '../../utils/diffCompare';
@@ -471,8 +472,10 @@ export const AdminBranchEditorTab: React.FC<AdminBranchEditorTabProps> = ({
     const parsedValue =
       col === 'ho_ten'
         ? normalizeHoTen(rawValue)
-        : col === 'doi' || col === 'thu_tu'
-          ? Math.max(1, parseInt(String(rawValue), 10) || 1)
+        : col === 'doi'
+          ? (() => { const d = parseInt(String(rawValue), 10); return Number.isFinite(d) && d >= 0 ? d : 1; })()
+          : col === 'thu_tu'
+            ? Math.max(1, parseInt(String(rawValue), 10) || 1)
           : col === 'chua_xac_minh' || col === 'hien_thi_in'
             ? rawValue === true || rawValue === '1'
             : rawValue;
@@ -752,7 +755,7 @@ export const AdminBranchEditorTab: React.FC<AdminBranchEditorTabProps> = ({
                     className="min-w-0 flex-1 cursor-pointer hover:text-red-800"
                   >
                     <div className="font-bold truncate">
-                      [Đời {w.doi}] {w.memberName} ({w.memberId})
+                      [{doiLabel(w.doi)}] {w.memberName} ({w.memberId})
                     </div>
                     <div className="text-[11px] text-stone-600 truncate">{w.message}</div>
                   </div>
@@ -1000,7 +1003,7 @@ export const AdminBranchEditorTab: React.FC<AdminBranchEditorTabProps> = ({
                                 onChange={(e) => updateExcelCell(row.id, col, e.target.value)}
                                 className="w-32 px-1.5 py-1 rounded bg-transparent focus:bg-white focus:outline-none focus:ring-1 focus:ring-red-700 font-semibold"
                               >
-                                <option value="xuat_dinh">{merged.doi === 1 ? 'Cụ Tổ (Đỏ)' : 'Con trai / Suất đinh (Đỏ)'}</option>
+                                <option value="xuat_dinh">{merged.doi === 0 ? 'Thủy tổ (Đỏ)' : merged.doi === 1 ? 'Cụ Tổ (Đỏ)' : 'Con trai / Suất đinh (Đỏ)'}</option>
                                 <option value="vo_dau">{merged.doi === 1 ? 'Vợ Cụ Tổ (Đen)' : 'Vợ / Con dâu (Đen)'}</option>
                                 <option value="con_gai">Con gái (Xanh)</option>
                               </select>
@@ -1024,8 +1027,9 @@ export const AdminBranchEditorTab: React.FC<AdminBranchEditorTabProps> = ({
                                 onChange={(e) => updateExcelCell(row.id, col, e.target.value)}
                                 className="w-28 px-1.5 py-1 rounded bg-transparent focus:bg-white focus:outline-none focus:ring-1 focus:ring-red-700"
                               >
-                                <option value="con_song">con_song</option>
-                                <option value="da_mat">da_mat</option>
+                                <option value="con_song">con_song (Còn sống)</option>
+                                <option value="da_mat">da_mat (Đã mất)</option>
+                                <option value="chua_ro">Chưa xác nhận (để trống)</option>
                               </select>
                             </td>
                           );
@@ -1034,7 +1038,8 @@ export const AdminBranchEditorTab: React.FC<AdminBranchEditorTabProps> = ({
                           return (
                             <td key={col} className="p-0.5 border-r border-stone-200">
                               <OrderNumberInput
-                                value={Number(val) || 1}
+                                value={Number(val) || 0}
+                                min={col === 'doi' ? 0 : 1}
                                 ariaLabel={col === 'doi' ? 'Đời' : 'Thứ tự'}
                                 onCommit={(next) => updateExcelCell(row.id, col, String(next))}
                                 className="w-16 px-2 py-1 rounded bg-transparent focus:bg-white focus:outline-none focus:ring-1 focus:ring-red-700"
@@ -1050,7 +1055,7 @@ export const AdminBranchEditorTab: React.FC<AdminBranchEditorTabProps> = ({
                         // đời 1 không Bố/Mẹ/Chồng, con trai/con gái không
                         // Chồng trong gia phả nhà nội.
                         if (
-                          (col === 'id_bo' && (merged.vai_tro === 'vo_dau' || Number(merged.doi) <= 1)) ||
+                          (col === 'id_bo' && (merged.vai_tro === 'vo_dau' || Number(merged.doi) === 0)) ||
                           (col === 'id_chong' && merged.vai_tro !== 'vo_dau')
                         ) {
                           return <td key={col} aria-disabled="true" title="Ô đỏ đã khóa theo vai trò — không điền" className="p-0.5 border-r border-stone-200 bg-[#F8696B]" />;
@@ -1067,7 +1072,7 @@ export const AdminBranchEditorTab: React.FC<AdminBranchEditorTabProps> = ({
                                   title={col === 'id_chong' ? `Chọn chồng cho ${tenDep(merged)}` : `Chọn bố/mẹ nối cho ${tenDep(merged)}`}
                                   placeholder=""
                                   vaiTro={col === 'id_chong' ? ['xuat_dinh'] : ['xuat_dinh', 'con_gai']}
-                                  defaultDoi={col === 'id_chong' ? Number(merged.doi) || null : Number(merged.doi) > 1 ? Number(merged.doi) - 1 : null}
+                                  defaultDoi={col === 'id_chong' ? Number(merged.doi) : Number(merged.doi) >= 1 ? Number(merged.doi) - 1 : null}
                                   excludeIds={new Set([row.id])}
                                   compact
                                 />

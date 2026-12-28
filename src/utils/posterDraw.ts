@@ -23,7 +23,7 @@ export function drawGenLabel(ctx: CanvasRenderingContext2D, label: PosterLabel) 
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.font = `800 ${GEN_LABEL.fontMm}px "Be Vietnam Pro"`;
-  ctx.fillText(`ĐỜI ${label.doi}`, label.cx, label.cy + GEN_LABEL.fontMm * 0.04);
+  ctx.fillText(label.doi === 0 ? 'THỦY TỔ' : `ĐỜI ${label.doi}`, label.cx, label.cy + GEN_LABEL.fontMm * 0.04);
   ctx.restore();
 }
 
@@ -43,7 +43,7 @@ export const DEFAULT_COUPLET_RIGHT = 'Nhân Tâm Con Cháu Bồi Đắp Mãi V�
 // Ảnh nền trống chữ (017): app tự viết cuộn thư + câu đối đúng vị trí cuộn thư và cột câu đối.
 export function drawPosterTitle(ctx: Ctx, members: Member[], text?: PosterTextSettings) {
   if (text?.khungCoSanChu) return;
-  const root = [...members].sort((a, b) => a.doi - b.doi)[0];
+  const root = [...members].filter((m) => m.doi >= 1).sort((a, b) => a.doi - b.doi)[0] ?? [...members].sort((a, b) => a.doi - b.doi)[0];
   const surname = (text?.ten_ho?.trim() || (root?.ho_ten ?? '').trim().split(/\s+/)[0] || '').toUpperCase();
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#7f1d1d';
   // Chữ chỉ trong phần giấy trơn giữa hai trục cuộn thư (POSTER_TITLE_ZONE,
@@ -198,7 +198,7 @@ export function drawPoster(
     ctx.fill();
     ctx.fillStyle = '#ffffff';
     mmFont(700, 4.1, 'Be Vietnam Pro');
-    ctx.fillText(String(badge.doi), badge.cx, badge.cy + 1.52);
+    ctx.fillText(badge.doi === 0 ? 'Tổ' : String(badge.doi), badge.cx, badge.cy + 1.52);
   }
 
   // Nhãn đời ô ngang: toạ độ từ posterLayout (đã tránh chồng ô/line,

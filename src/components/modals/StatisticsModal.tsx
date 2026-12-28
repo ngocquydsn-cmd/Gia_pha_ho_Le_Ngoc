@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { X, BarChart3 } from 'lucide-react';
 import type { Member } from '../../types/genealogy';
+import { doiLabel } from '../../types/genealogy';
 import { computeStatistics } from '../../utils/statistics';
 
 interface Props {
@@ -46,7 +47,7 @@ export function StatisticsModal({ open, onClose, members }: Props) {
           </button>
         </div>
         <div className="p-5">
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div className={`grid grid-cols-2 ${stats.unknown > 0 ? 'sm:grid-cols-5' : 'sm:grid-cols-4'} gap-3`}>
             <div className="rounded-xl border border-stone-200 bg-stone-50 p-3 text-center">
               <div className="text-2xl font-extrabold text-stone-900">{stats.total}</div>
               <div className="text-xs font-medium text-stone-600">Tổng người</div>
@@ -59,6 +60,12 @@ export function StatisticsModal({ open, onClose, members }: Props) {
               <div className="text-2xl font-extrabold text-stone-800">{stats.deceased}</div>
               <div className="text-xs font-medium text-stone-600">Đã mất</div>
             </div>
+            {stats.unknown > 0 && (
+              <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-center">
+                <div className="text-2xl font-extrabold text-amber-800">{stats.unknown}</div>
+                <div className="text-xs font-medium text-amber-700">Chưa xác nhận</div>
+              </div>
+            )}
             <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-center">
               <div className="text-2xl font-extrabold text-red-800">{stats.martyrs.length}</div>
               <div className="text-xs font-medium text-red-700">Liệt sỹ</div>
@@ -74,7 +81,7 @@ export function StatisticsModal({ open, onClose, members }: Props) {
                 {stats.martyrs.map((m) => (
                   <li key={m.id} className="flex flex-wrap items-baseline gap-x-2">
                     <span className="font-semibold text-stone-900">{m.ho_ten}</span>
-                    <span className="text-stone-600">Đời {m.doi}</span>
+                    <span className="text-stone-600">{doiLabel(m.doi)}</span>
                     <span className="text-stone-600">{martyrYears(m)}</span>
                   </li>
                 ))}
@@ -144,10 +151,19 @@ export function StatisticsModal({ open, onClose, members }: Props) {
                   {stats.aliveTotals.con_gai}
                 </td>
               </tr>
+              {stats.unknown > 0 && (
+                <tr className="border-t border-stone-200 bg-amber-50 text-amber-900">
+                  <td className="px-2 py-1.5 pl-4">Chưa xác nhận</td>
+                  <td className="px-2 py-1.5 text-right">{stats.unknown}</td>
+                  <td className="px-2 py-1.5 text-right">{stats.unknownTotals.xuat_dinh}</td>
+                  <td className="px-2 py-1.5 text-right">{stats.unknownTotals.vo_dau}</td>
+                  <td className="px-2 py-1.5 text-right">{stats.unknownTotals.con_gai}</td>
+                </tr>
+              )}
               {stats.byGeneration.map(([doi, g]) => (
                 <tr key={doi} className="border-t border-stone-200 odd:bg-white even:bg-stone-50">
                   <td className="px-2 py-1.5">
-                    <strong>Đời {doi}</strong>
+                    <strong>{doiLabel(doi)}</strong>
                   </td>
                   <td className="px-2 py-1.5 text-right">{g.xuat_dinh + g.vo_dau + g.con_gai}</td>
                   <td className="px-2 py-1.5 text-right">
