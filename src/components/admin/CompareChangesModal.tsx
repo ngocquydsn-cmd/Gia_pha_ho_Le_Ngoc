@@ -103,7 +103,9 @@ export const CompareChangesModal: React.FC<CompareChangesModalProps> = ({
   const passwordOk = !requireAdminPassword || adminPassword.trim().length > 0;
   // Mục 3: lỗi mức Chặn mới phát sinh từ các ô đang giữ khóa nút Lưu,
   // trừ khi Admin điền lý do bỏ qua từng trường hợp.
-  const selectedPlan = applySelectedDiff(current, proposed, diff, selected);
+  const selectedPlan = applySelectedDiff(current, proposed, diff, selected, {
+    skipSiblingOrderShift: mode === 'replaceAll',
+  });
   const resultingMembers = (() => {
     const deleteSet = new Set(selectedPlan.deleteIds);
     const writtenById = new Map(selectedPlan.rowsToWrite.map((r) => [r.id, r]));
@@ -159,7 +161,9 @@ export const CompareChangesModal: React.FC<CompareChangesModalProps> = ({
           return;
         }
       }
-      const plan = applySelectedDiff(current, proposed, diff, selected);
+      const plan = applySelectedDiff(current, proposed, diff, selected, {
+        skipSiblingOrderShift: mode === 'replaceAll',
+      });
       if (gateIssues.length > 0) {
         plan.bypassNote = bypassNoteFromReasons(gateIssues, effectiveReasons);
       }
