@@ -15,7 +15,7 @@ import {
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
-import { Member } from '../../types/genealogy';
+import { Member, doiLabel } from '../../types/genealogy';
 import {
   computeEldestSonIds,
   getPersonSymbols,
@@ -723,8 +723,8 @@ export const OrgChartCanvas: React.FC<OrgChartCanvasProps> = ({
         <div className="absolute top-[72px] left-1/2 -translate-x-1/2 z-20 flex items-center gap-2.5 bg-amber-950/95 text-amber-50 px-4 py-2 rounded-full shadow-lg border border-amber-400/50 text-xs sm:text-sm max-w-[92vw]">
           <GitBranch className="w-4 h-4 text-amber-300 shrink-0" />
           <span className="truncate-vn">
-            Đang xem riêng nhánh: <strong className="text-amber-200">{focusedRootMember.ho_ten}</strong> (Đời{' '}
-            {focusedRootMember.doi})
+            Đang xem riêng nhánh: <strong className="text-amber-200">{focusedRootMember.ho_ten}</strong> (
+            {doiLabel(focusedRootMember.doi)})
           </span>
           <button
             type="button"
@@ -802,7 +802,7 @@ export const OrgChartCanvas: React.FC<OrgChartCanvasProps> = ({
                   <div>
                     <div className="font-bold text-stone-900">{u.ho_ten}</div>
                     <div className="text-[10px] text-stone-500">
-                      Đời {u.doi} •{' '}
+                      {doiLabel(u.doi)} •{' '}
                       {u.vai_tro === 'vo_dau' ? 'Vợ/Dâu chưa rõ chồng' : 'Chưa nối bố/mẹ'}
                     </div>
                   </div>
@@ -1155,9 +1155,11 @@ const OrgMemberCard: React.FC<OrgMemberCardProps> = React.memo(
       nameText: colors.nameTextClass,
       roleTag:
         member.vai_tro === 'xuat_dinh'
-          ? member.doi === 1
-            ? 'Cụ Tổ'
-            : 'Suất đinh'
+          ? member.doi === 0
+            ? 'Thủy tổ'
+            : member.doi === 1
+              ? 'Cụ Tổ'
+              : 'Suất đinh'
           : member.vai_tro === 'vo_dau'
             ? member.doi === 1 && member.id_chong
               ? 'Vợ Cụ Tổ'
@@ -1282,8 +1284,8 @@ const OrgMemberCard: React.FC<OrgMemberCardProps> = React.memo(
           className={`flex items-center justify-between px-2 py-1 ${card.isFounder ? '' : 'rounded-t-[10px]'} text-[10px] font-semibold ${roleTheme.topBar}`}
         >
           <span className="truncate-vn">
-            Đời {member.doi} •{' '}
-            {card.isFounder
+            {member.doi === 0 ? 'THỦY TỔ' : `${doiLabel(member.doi)} • ${
+            card.isFounder
               ? 'CỤ TỔ'
               : standaloneDaughterInLaw
                 ? 'Con dâu'
@@ -1291,7 +1293,7 @@ const OrgMemberCard: React.FC<OrgMemberCardProps> = React.memo(
                   ? roleTheme.roleTag
                   : card.mergedDaughters?.length
                     ? `Thứ ${member.thu_tu}–${card.mergedDaughters[card.mergedDaughters.length - 1].thu_tu}`
-                    : `Thứ ${member.thu_tu}`}
+                    : `Thứ ${member.thu_tu}`}`}
           </span>
           <div className="flex items-center gap-1 shrink-0">
             {/* Ngày giỗ KHÔNG hiện trên thanh tiêu đề nữa — chuẩn hóa như dòng vợ
