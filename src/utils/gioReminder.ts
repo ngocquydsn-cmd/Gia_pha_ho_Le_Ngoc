@@ -5,6 +5,7 @@
 // lunar.ts (thuật toán Hồ Ngọc Đức). Ngày 30 của tháng thiếu dời về 29
 // như phong tục cúng giỗ (khớp upcomingAnniversaries).
 import type { Member } from '../types/genealogy';
+import { doiLabel } from '../types/genealogy';
 import { lunarToSolar, solarToLunar } from './lunar';
 
 /** localStorage: danh sách id người đã chọn nhắc giỗ trên máy này. */
@@ -137,7 +138,7 @@ export function googleCalendarGioUrl(
     text: gioEventTitle(member),
     dates: `${yyyymmdd(solar)}/${yyyymmdd(plusDays(solar, 1))}`,
     details:
-      `Ngày giỗ Âm lịch ${member.ngay_gio_am} của ${member.ho_ten} (Đời ${member.doi}) — ` +
+      `Ngày giỗ Âm lịch ${member.ngay_gio_am} của ${member.ho_ten} (${doiLabel(member.doi)}) — ` +
       `Gia phả dòng tộc. Nhắc trước: đặt thông báo trước ${remindDays} ngày khi lưu sự kiện này.`,
     ctz: 'Asia/Ho_Chi_Minh',
   });
@@ -213,7 +214,7 @@ export function buildGioIcs(
         `DTEND;VALUE=DATE:${yyyymmdd(plusDays(solar, 1))}`,
         `SUMMARY:${icsEscape(gioEventTitle(member))}`,
         `DESCRIPTION:${icsEscape(
-          `Ngày giỗ Âm lịch ${member.ngay_gio_am} của ${member.ho_ten} (Đời ${member.doi}) — Gia phả dòng tộc.`,
+          `Ngày giỗ Âm lịch ${member.ngay_gio_am} của ${member.ho_ten} (${doiLabel(member.doi)}) — Gia phả dòng tộc.`,
         )}`,
         'BEGIN:VALARM',
         'ACTION:DISPLAY',

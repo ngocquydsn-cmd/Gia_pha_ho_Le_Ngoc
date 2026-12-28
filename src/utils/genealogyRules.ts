@@ -1,4 +1,5 @@
 import type { DataWarning, Member } from '../types/genealogy';
+import { doiLabel } from '../types/genealogy';
 
 const OCR_KEYWORDS = ['MỜ', 'CHƯA CHẮC', 'KIỂM TRA'];
 
@@ -193,7 +194,7 @@ export function isRootRoleGenderChange(
   original: Member,
   draft: Partial<Record<string, string | number>>,
 ): boolean {
-  if (original.doi !== 1) return false;
+  if (original.doi > 1) return false; // Thủy tổ doi=0 và Cụ Tổ đời 1 đều khóa
   return (
     (draft.vai_tro !== undefined && String(draft.vai_tro).trim() !== original.vai_tro) ||
     (draft.gioi_tinh !== undefined && String(draft.gioi_tinh).trim() !== original.gioi_tinh)
@@ -699,6 +700,7 @@ export function lifeTextYearsOnly(m: Member, withAge = false): string {
   if (yB && yM) return `${yB}–${yM}`;
   if (yB) {
     if (m.trang_thai === 'da_mat') return `${yB}–`;
+    if (m.trang_thai === 'chua_ro') return `Sinh: ${yB}`;
     const age = new Date().getFullYear() - Number(yB);
     return withAge && age >= 0 ? `Sinh: ${yB} (${age} tuổi)` : `Sinh: ${yB}`;
   }
@@ -800,7 +802,7 @@ export function detectDataWarnings(members: Member[]): DataWarning[] {
             memberName: m.ho_ten,
             doi: m.doi,
             vaiTro: m.vai_tro,
-            message: `Đời con (Đời ${m.doi}) ≠ Đời bố ${father.ho_ten} + 1 (chuẩn là Đời ${father.doi + 1}).`,
+            message: `Đời con (${doiLabel(m.doi)}) ≠ ${doiLabel(father.doi)} (${father.ho_ten}) + 1 (chuẩn là Đời ${father.doi + 1}).`,
           });
         }
       }

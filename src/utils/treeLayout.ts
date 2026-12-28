@@ -361,7 +361,7 @@ export function buildOrgTreeLayout(
       list.push(m);
       childrenByFather.set(father.id, list);
     } else {
-      if (m.doi === 1) {
+      if (m.doi <= 1) {
         roots.push(m);
       } else if (!onlyDoi || m.doi !== onlyDoi) {
         // Chế độ 1 đời: người đời đang xem là gốc hàng ngang, không phải "chưa nối".
@@ -440,6 +440,7 @@ export function buildOrgTreeLayout(
   };
 
   // Build visible hierarchy with contour-based compact orthogonal layout
+  const hasThuyTo = members.some((m) => m.vai_tro === 'xuat_dinh' && m.doi === 0);
   const buildSubtree = (primary: Member, depth: number, mergedDaughters?: Member[]): InternalTreeNode => {
     visited.add(primary.id);
     for (const d of mergedDaughters ?? []) visited.add(d.id);
@@ -461,7 +462,7 @@ export function buildOrgTreeLayout(
 
     // Family card: wives render INSIDE the husband's card (stacked below),
     // so the family unit is just one card wide.
-    const isFounder = primary.doi === 1;
+    const isFounder = hasThuyTo ? primary.doi === 0 : primary.doi === 1;
     const cardWidth = isFounder ? CARD_WIDTH * ROOT_SCALE : CARD_WIDTH;
     // Huy hiệu ký hiệu trên dòng tên chồng chiếm chỗ (~3 ký tự/huy hiệu, đã tính
     // dư để tên không bị cắt "...") nên trừ vào chiều rộng tên khi tính chiều

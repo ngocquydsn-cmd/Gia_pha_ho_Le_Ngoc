@@ -7,6 +7,7 @@ import {
   PendingRequest,
   TrangThai,
   VaiTro,
+  trangThaiFileValue,
 } from '../types/genealogy';
 import { normalizeHoTen } from './genealogyRules';
 
@@ -110,15 +111,20 @@ export function parseCSVToMembers(content: string): {
           : 'Nu'
         : 'Nam';
     const trangThaiRaw = get('trang_thai');
-    // Khóa liên động: có ngày giỗ thì đã mất.
+    // Khóa liên động: có ngày giỗ thì đã mất. Ô trống/chua_ro = chưa xác
+    // nhận còn sống hay đã mất, giữ trống khi xuất lại file.
     const trang_thai: TrangThai =
-      trangThaiRaw === 'da_mat' || get('ngay_gio_am').trim() ? 'da_mat' : 'con_song';
+      trangThaiRaw === 'da_mat' || get('ngay_gio_am').trim()
+        ? 'da_mat'
+        : trangThaiRaw === 'con_song'
+          ? 'con_song'
+          : 'chua_ro';
     members.push({
       id,
       ho_ten: normalizeHoTen(get('ho_ten')),
       vai_tro,
       gioi_tinh,
-      doi: Math.max(1, parseInt(r[colIdx.doi] ?? '1', 10) || 1),
+      doi: (() => { const d = parseInt(r[colIdx.doi] ?? '1', 10); return Number.isFinite(d) && d >= 0 ? d : 1; })(),
       id_bo: get('id_bo'),
       id_chong: get('id_chong'),
       thu_tu: Math.max(1, parseInt(get('thu_tu') || '1', 10) || 1),
@@ -184,7 +190,9 @@ export function exportCSV(members: Member[], pendingRequests: PendingRequest[]):
       csvCell(
         col === 'ho_ten'
           ? normalizeHoTen(m.ho_ten)
-          : (m[col as keyof Member] as string | number | boolean),
+          : col === 'trang_thai'
+            ? trangThaiFileValue(m.trang_thai)
+            : (m[col as keyof Member] as string | number | boolean),
       ),
     );
     return line.join(',');
@@ -206,7 +214,7 @@ export function exportCSV(members: Member[], pendingRequests: PendingRequest[]):
         get('id_bo'),
         get('id_chong'),
         get('thu_tu'),
-        get('trang_thai'),
+        get('trang_thai') === 'chua_ro' ? '' : get('trang_thai'),
         get('nam_sinh'),
         get('ngay_mat'),
         get('ngay_gio_am'),
@@ -317,7 +325,9 @@ export function serializeMembersCsv(members: Member[]): string {
       csvCell(
         col === 'ho_ten'
           ? normalizeHoTen(m.ho_ten)
-          : (m[col as keyof Member] as string | number | boolean),
+          : col === 'trang_thai'
+            ? trangThaiFileValue(m.trang_thai)
+            : (m[col as keyof Member] as string | number | boolean),
       ),
     );
     return line.join(',');

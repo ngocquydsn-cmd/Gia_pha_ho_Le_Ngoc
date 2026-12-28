@@ -60,7 +60,7 @@ export function lineageText(m: Member, byId: Map<string, Member>): string {
     return `vợ ông ${tenDep(h)}${hf ? `, dâu ${goi(hf)} ${tenDep(hf)}` : ''}`;
   }
   const f = m.id_bo ? byId.get(m.id_bo) : undefined;
-  if (!f) return m.doi <= 1 ? 'Thủy tổ' : 'Chưa nối bố';
+  if (!f) return m.doi === 0 ? 'Thủy tổ' : m.doi === 1 ? 'Cụ Tổ' : 'Chưa nối bố';
   const gf = f.id_bo ? byId.get(f.id_bo) : undefined;
   return `con ${goi(f)} ${tenDep(f)}${gf ? `, cháu ${goi(gf)} ${tenDep(gf)}` : ''}`;
 }
@@ -162,6 +162,10 @@ export function isUnlinked(m: Member, byId: Map<string, Member>): boolean {
   }
   if (m.doi > 1) {
     const f = m.id_bo ? byId.get(m.id_bo) : undefined;
+    return !f || (f.vai_tro !== 'xuat_dinh' && f.vai_tro !== 'con_gai');
+  }
+  if (m.doi === 1 && m.id_bo) {
+    const f = byId.get(m.id_bo);
     return !f || (f.vai_tro !== 'xuat_dinh' && f.vai_tro !== 'con_gai');
   }
   return false;

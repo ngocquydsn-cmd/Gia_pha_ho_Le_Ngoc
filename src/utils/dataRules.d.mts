@@ -23,6 +23,7 @@ export interface DataStats {
   total: number;
   alive: number;
   dead: number;
+  unknown: number;
   martyrs: number;
   generations: number;
 }
@@ -38,14 +39,14 @@ export function extractYear(val: unknown): number | null;
 export function computeDataStats(members: Member[]): DataStats;
 export function checkStatsConsistency(
   members: Member[],
-  stats: { total?: number; alive?: number; dead?: number },
+  stats: { total?: number; alive?: number; dead?: number; unknown?: number },
   scopeMembers?: Member[],
 ): DataRuleIssue[];
 export function checkDataRules(
   members: Member[],
   opts?: {
     nowYear?: number;
-    stats?: { total?: number; alive?: number; dead?: number };
+    stats?: { total?: number; alive?: number; dead?: number; unknown?: number };
     scopeMembers?: Member[];
   },
 ): DataRulesResult;
