@@ -1,4 +1,4 @@
-import { EXCEL_TEMPLATE_URL, formatIssue, parseGiaPhaRows, readImportFileRows, type ExcelIssue } from '../../utils/excelImport';
+import { EXCEL_TEMPLATE_URL, formatIssue, isStandardCsvRows, parseGiaPhaRows, parseStandardCsvRows, readImportFileRows, type ExcelIssue } from '../../utils/excelImport';
 import {
   branchExportLosses,
   collectAllMembers,
@@ -189,7 +189,10 @@ export const AdminBackupModal: React.FC<AdminBackupModalProps> = ({
   onCheckAdminPassword,
   onClose,
 }) => {
-  const replaceAllMode = false;
+  // Tích "Thay toàn bộ": proposed = đúng danh sách trong file, người
+  // hiện tại không có trong file sẽ bị xóa (màn So sánh replaceAll +
+  // nhập lại mật khẩu Admin). Mặc định không tích = chỉ thêm người mới.
+  const [replaceAllChecked, setReplaceAllChecked] = useState(false);
   const [statusMsg, setStatusMsg] = useState('');
   const [busy, setBusy] = useState(false);
   // Màn hình So sánh trước khi nhập (mục 2): hủy = không ghi gì.
@@ -203,6 +206,7 @@ export const AdminBackupModal: React.FC<AdminBackupModalProps> = ({
     notice?: string;
     /** Lệnh 013: id người mới nhập Excel chưa có bố (R2 điền sẵn lý do). */
     unlinkedNewIds?: string[];
+    mode: 'partial' | 'replaceAll';
     nonce: number;
   } | null>(null);
   // Lệnh 013 (Excel): hook phải đứng trước câu return bên dưới, kẻo mở hộp là trang trắng.
@@ -250,7 +254,9 @@ export const AdminBackupModal: React.FC<AdminBackupModalProps> = ({
     }
   };
 
-  // Nhập gia phả từ file Excel mẫu (cột STT). Chỉ thêm người mới.
+  // Nhập gia phả từ file: CSV chuẩn 23/26 cột (giữ nguyên mọi trường)
+  // hoặc file Excel mẫu STT/đơn giản như trước. Mặc định chỉ thêm người
+  // mới; tích "Thay toàn bộ" thì proposed = đúng danh sách trong file.
   const handleExcelFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
@@ -264,25 +270,68 @@ export const AdminBackupModal: React.FC<AdminBackupModalProps> = ({
     setExcelIssues(null);
     try {
       const rows = await readImportFileRows(file);
+      const mode: 'partial' | 'replaceAll' = replaceAllChecked ? 'replaceAll' : 'partial';
+
+      if (isStandardCsvRows(rows)) {
+        const res = parseStandardCsvRows(rows, members, replaceAllChecked);
+        setExcelIssues({ errors: res.errors, warnings: res.warnings });
+        if (res.errors.length > 0) {
+          setStatusMsg(`Chưa nhập được: file có ${res.errors.length} lỗi (chữ đỏ bên dưới). Chưa ghi thay đổi nào. Sửa file rồi chọn lại.`);
+          return;
+        }
+        // CSV chuẩn: giữ nguyên đúng như file, không đồng bộ ghi chú
+        // phối ngẫu (prepareProposed) để không sửa trường nào của file.
+        const proposed = replaceAllChecked ? res.members : [...members, ...res.members];
+        setCompareState({
+          current: members,
+          proposed,
+          label: replaceAllChecked
+            ? `Thay toàn bộ bằng file "${file.name}" (${res.members.length} người trong file; xóa người hiện tại không có trong file)`
+            : `Nhập CSV "${file.name}" (thêm ${res.members.length} người)`,
+          fileName: file.name,
+          history: [],
+          historyAvailable: false,
+          notice: replaceAllChecked
+            ? `Thay toàn bộ: cây hiện tại ${members.length} người sẽ thành đúng ${res.members.length} người trong file. Người không có trong file bị xóa. Hãy chắc đã sao lưu trước.`
+            : undefined,
+          unlinkedNewIds: res.members
+            .filter((m) => m.vai_tro !== 'vo_dau' && !m.id_bo && m.doi > 1)
+            .map((m) => m.id),
+          mode,
+          nonce: Date.now(),
+        });
+        return;
+      }
+
       const res = parseGiaPhaRows(rows, members);
       setExcelIssues({ errors: res.errors, warnings: res.warnings });
       if (res.errors.length > 0) {
         setStatusMsg(`Chưa nhập được: file có ${res.errors.length} lỗi (chữ đỏ bên dưới). Sửa trong Excel rồi tải lại.`);
         return;
       }
-      const base = [...members, ...res.added];
-      const proposed = prepareProposed ? prepareProposed(base, false) : base;
+      const base = replaceAllChecked ? res.added : [...members, ...res.added];
+      const proposed = prepareProposed ? prepareProposed(base, replaceAllChecked) : base;
       setCompareState({
         current: members,
         proposed,
-        label: `Nhập Excel "${file.name}" (thêm ${res.added.length} người${res.unlinkedCount ? `, ${res.unlinkedCount} chưa nối` : ''})`,
+        label: replaceAllChecked
+          ? `Thay toàn bộ bằng file "${file.name}" (${res.added.length} người trong file; xóa người hiện tại không có trong file)`
+          : `Nhập Excel "${file.name}" (thêm ${res.added.length} người${res.unlinkedCount ? `, ${res.unlinkedCount} chưa nối` : ''})`,
         fileName: file.name,
         history: [],
         historyAvailable: false,
-        notice: res.warnings.length
-          ? `${res.warnings.length} cảnh báo vàng (vẫn lưu được): ${res.warnings.slice(0, 3).map(formatIssue).join(' | ')}${res.warnings.length > 3 ? ' …' : ''}`
-          : undefined,
+        notice: [
+          replaceAllChecked
+            ? `Thay toàn bộ: cây hiện tại ${members.length} người sẽ thành đúng ${res.added.length} người trong file. Người không có trong file bị xóa. Hãy chắc đã sao lưu trước.`
+            : '',
+          res.warnings.length
+            ? `${res.warnings.length} cảnh báo vàng (vẫn lưu được): ${res.warnings.slice(0, 3).map(formatIssue).join(' | ')}${res.warnings.length > 3 ? ' …' : ''}`
+            : '',
+        ]
+          .filter(Boolean)
+          .join(' ') || undefined,
         unlinkedNewIds: res.added.filter((m) => m.vai_tro !== 'vo_dau' && !m.id_bo && m.doi > 1).map((m) => m.id),
+        mode,
         nonce: Date.now(),
       });
     } catch (err: any) {
@@ -307,7 +356,7 @@ export const AdminBackupModal: React.FC<AdminBackupModalProps> = ({
         // Dữ liệu đã đổi trên máy khác: mở lại So sánh với bản mới nhất.
         const fresh = await fetchFreshMembers();
         const diff = buildMemberDiff(fresh, compareState.proposed, {
-          mode: replaceAllMode ? 'replaceAll' : 'partial',
+          mode: compareState.mode,
         });
         const involvedIds = [...new Set(diff.cells.map((c) => c.memberId))];
         let history = compareState.history;
@@ -420,11 +469,27 @@ export const AdminBackupModal: React.FC<AdminBackupModalProps> = ({
           <div className="bg-white rounded-xl border border-stone-200 p-4 space-y-2.5">
             <div className="font-bold text-stone-900 text-sm flex items-center gap-1">Nhập file <HelpButton topic="nhap_excel" /></div>
             <input value={editorName} onChange={(e) => onEditorNameChange(e.target.value)} placeholder="Họ tên người nhập file" className="w-full min-h-[44px] px-2.5 py-1.5 border border-stone-300 rounded-lg bg-white text-sm" />
+            <label className="flex items-start gap-2 p-2.5 rounded-lg border border-red-300 bg-red-50 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={replaceAllChecked}
+                onChange={(e) => setReplaceAllChecked(e.target.checked)}
+                className="mt-0.5 rounded border-red-400 cursor-pointer"
+              />
+              <span className="text-sm text-red-900">
+                <strong>Thay toàn bộ dữ liệu hiện tại bằng file này</strong> (xóa người không có
+                trong file, vd họ Mẫu)
+                <span className="block text-xs text-red-800 mt-0.5">
+                  Chỉ tích khi đã sao lưu. Màn hình so sánh sẽ liệt kê người bị xóa và bắt nhập
+                  lại mật khẩu Admin trước khi lưu. Không tích = chỉ thêm người mới.
+                </span>
+              </span>
+            </label>
             <input ref={excelInputRef} type="file" accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" onChange={handleExcelFile} className="hidden" />
             <button type="button" disabled={busy} onClick={() => excelInputRef.current?.click()} className="w-full min-h-[48px] p-3 rounded-xl bg-sky-700 hover:bg-sky-800 disabled:opacity-50 text-white font-bold flex items-center justify-center gap-2 text-sm cursor-pointer">
-              <Upload className="w-4 h-4" /> Nhập file Excel đã điền
+              <Upload className="w-4 h-4" /> Nhập file Excel/CSV đã điền
             </button>
-            <p className="text-xs text-stone-500">File Excel trên 5MB: lưu dạng file bảng tính nhẹ (CSV) rồi nhập.</p>
+            <p className="text-xs text-stone-500">Nhận file Excel mẫu hoặc CSV chuẩn 23 cột. File Excel trên 5MB: lưu dạng file bảng tính nhẹ (CSV) rồi nhập.</p>
             {excelIssues && (excelIssues.errors.length > 0 || excelIssues.warnings.length > 0) ? (
               <div className="max-h-48 overflow-y-auto rounded-lg bg-white border border-stone-200 p-2 space-y-1 text-sm">
                 {excelIssues.errors.slice(0, 50).map((x, i) => (<div key={`e${i}`} className="text-rose-700 font-semibold">• {formatIssue(x)}</div>))}
@@ -449,7 +514,7 @@ export const AdminBackupModal: React.FC<AdminBackupModalProps> = ({
           title={compareState.label}
           current={compareState.current}
           proposed={compareState.proposed}
-          mode={replaceAllMode ? 'replaceAll' : 'partial'}
+          mode={compareState.mode}
           history={compareState.history}
           historyAvailable={compareState.historyAvailable}
           notice={compareState.notice}
@@ -461,7 +526,7 @@ export const AdminBackupModal: React.FC<AdminBackupModalProps> = ({
                     : ''
               : undefined
           }
-          requireAdminPassword={replaceAllMode}
+          requireAdminPassword={compareState.mode === 'replaceAll'}
           onCheckAdminPassword={onCheckAdminPassword}
           onCancel={() => {
             setCompareState(null);
