@@ -11,6 +11,7 @@ import { useEffect, useMemo, useRef, useState, type TouchEvent, type WheelEvent 
 import { createPortal } from 'react-dom';
 import { ArrowLeft, ChevronDown, ChevronUp, Info, Link2, Network, X } from 'lucide-react';
 import type { Member } from '../../types/genealogy';
+import { doiLabel } from '../../types/genealogy';
 import { calculateVietnameseKinship, chiNam } from '../../utils/genealogyRules';
 import { groupChildrenForMerge } from '../../utils/treeLayout';
 import { roleColors } from '../../utils/roleColors';
@@ -199,7 +200,7 @@ export function XemTheoNguoi({
                     m.id === topId ? 'ring-2 ring-amber-400 font-bold' : ''
                   }`}
                 >
-                  Đời {m.doi} · {m.ho_ten}
+                  {doiLabel(m.doi)} · {m.ho_ten}
                 </button>
               </span>
             ))}
@@ -241,7 +242,7 @@ export function XemTheoNguoi({
               </div>
               <div className={`mt-2 text-lg font-bold ${roleColors(top.vai_tro).linkTextClass}`}>{top.ho_ten}</div>
               <div className="text-sm text-stone-600">
-                Đời {top.doi}
+                {doiLabel(top.doi)}
                 {namSinhMat(top) && ` · ${namSinhMat(top)}`}
               </div>
               {vo.length > 0 && (
@@ -333,7 +334,7 @@ export function XemTheoNguoi({
                           </span>
                           <span className={`mt-1.5 text-sm font-bold leading-tight ${roleColors(c.vai_tro).linkTextClass}`}>{c.ho_ten}</span>
                           <span className="text-xs text-stone-500">
-                            Đời {c.doi}
+                            {doiLabel(c.doi)}
                             {namSinhMat(c) && ` · ${namSinhMat(c)}`}
                           </span>
                           {voC.length > 0 && (
