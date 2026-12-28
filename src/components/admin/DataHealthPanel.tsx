@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Activity, CheckCircle2 } from 'lucide-react';
 import type { Member } from '../../types/genealogy';
+import { doiLabel } from '../../types/genealogy';
 import {
   DATA_RULES,
   checkDataRules,
@@ -28,7 +29,7 @@ export const DataHealthPanel: React.FC<{
       <p className="font-bold text-stone-900 inline-flex items-center gap-1.5 mb-2">
         <Activity className="w-4 h-4 text-red-800" /> Kiểm tra gia phả
         <span className="font-normal text-stone-500">
-          ({result.stats.total} người • còn sống {result.stats.alive} • đã mất {result.stats.dead})
+          ({result.stats.total} người • còn sống {result.stats.alive} • đã mất {result.stats.dead}{result.stats.unknown > 0 ? ` • chưa xác nhận ${result.stats.unknown}` : ''})
         </span>
       </p>
       <div className="flex flex-wrap gap-1.5">
@@ -75,7 +76,7 @@ export const DataHealthPanel: React.FC<{
                 >
                   <div className="min-w-0">
                     <div className="font-bold truncate">
-                      {member ? `[Đời ${member.doi}] ` : ''}
+                      {member ? `[${doiLabel(member.doi)}] ` : ''}
                       {issue.memberName}
                     </div>
                     <div className="text-[11px] text-stone-600">{issue.message}</div>

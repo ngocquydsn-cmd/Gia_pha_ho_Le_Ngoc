@@ -11,6 +11,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Link2, RotateCcw, Search } from 'lucide-react';
 import type { Member } from '../../types/genealogy';
+import { doiLabel } from '../../types/genealogy';
 import { branchHeads, branchLinkDuplicateWarnings, previewBranchLink } from '../../utils/branchLink';
 import { boDau, PersonIndex, readTenBoMarker, tenDep } from '../../utils/lineage';
 import { wivesOfHusband } from '../../utils/wifeOrder';
@@ -200,7 +201,7 @@ export const BranchLinkPanel: React.FC<Props> = ({
                     </span>
                   </span>
                   <span className="block text-sm text-stone-600 mt-0.5">
-                    Đời {head.doi}
+                    {doiLabel(head.doi)}
                     {head.nam_sinh ? ` · s. ${head.nam_sinh}` : ''} · Chi này có{' '}
                     <strong>{h.count} người</strong> (gồm vợ và con cháu)
                     {tenBo ? ` · Tên bố đã ghi: ${tenBo}` : ''}
