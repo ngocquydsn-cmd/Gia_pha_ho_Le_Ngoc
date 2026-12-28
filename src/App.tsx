@@ -51,7 +51,7 @@ import { SymbolLegend } from './components/tree/SymbolBadges';
 import { TreeControlActions, TreeDisplayControls } from './components/tree/TreeDisplayControls';
 import { useGenealogyStore } from './hooks/useGenealogyStore';
 import { useAppModals } from './hooks/useAppModals';
-import { CsvColumnKey, Member, MemberChange } from './types/genealogy';
+import { CsvColumnKey, Member, MemberChange, doiLabel } from './types/genealogy';
 import { detectDataWarnings, hasOcrWarningText, rankMemberSearch } from './utils/genealogyRules';
 import { UpdateGuide } from './components/modals/UpdateGuide';
 import { ManChaoDaoHieu, danhDauDaXemChao, useCauDaoHieu } from './components/common/ManChaoDaoHieu';
@@ -112,7 +112,7 @@ export function App() {
   const [searchDropdownOpen, setSearchDropdownOpen] = useState(false);
 
   const [filterDoi, setFilterDoi] = useState<number | 'all'>('all');
-  const [filterStatus, setFilterStatus] = useState<'all' | 'con_song' | 'da_mat'>('all');
+  const [filterStatus, setFilterStatus] = useState<'all' | 'con_song' | 'da_mat' | 'chua_ro'>('all');
   const [filterAcademic, setFilterAcademic] = useState<'all' | 'liet_sy'>('all');
   const [filterNeedsCheck, setFilterNeedsCheck] = useState<boolean>(false);
   const [showFilterBar, setShowFilterBar] = useState<boolean>(false);
@@ -376,7 +376,7 @@ export function App() {
                 <div className="min-w-0">
                   <div className="font-bold text-xs text-stone-900 truncate-vn">{m.ho_ten}</div>
                   <div className="text-[11px] text-stone-500 truncate">
-                    Đời {m.doi}
+                    {doiLabel(m.doi)}
                     {m.nam_sinh ? `• Sinh: ${m.nam_sinh}` : ''}
                     {m.ngay_gio_am ? `• Giỗ: ${m.ngay_gio_am} ÂL` : ''}
                   </div>
@@ -390,8 +390,10 @@ export function App() {
                         : 'bg-sky-100 text-sky-800'
                   }`}
                 >
-                  {m.vai_tro === 'xuat_dinh' && m.doi === 1
-                    ? 'Cụ Tổ'
+                  {m.vai_tro === 'xuat_dinh' && m.doi === 0
+                    ? 'Thủy tổ'
+                    : m.vai_tro === 'xuat_dinh' && m.doi === 1
+                      ? 'Cụ Tổ'
                     : m.vai_tro === 'vo_dau' && m.doi === 1 && m.id_chong
                       ? 'Vợ Cụ Tổ'
                       : m.vai_tro === 'xuat_dinh'
@@ -418,13 +420,15 @@ export function App() {
   const summaryCounts = useMemo(() => {
     let alive = 0;
     let deceased = 0;
+    let unknown = 0;
     let martyrs = 0;
     for (const m of visibleMembers) {
       if (m.trang_thai === 'da_mat') deceased += 1;
+      else if (m.trang_thai === 'chua_ro') unknown += 1;
       else alive += 1;
       if ((m.ghi_chu || '').includes('LIỆT SỸ')) martyrs += 1;
     }
-    return { alive, deceased, martyrs };
+    return { alive, deceased, unknown, martyrs };
   }, [visibleMembers]);
 
   // Mục 4 xuất bản cuối (PNG/CSV): ghi lý do vào nhật ký + bảng exports.
@@ -607,8 +611,9 @@ export function App() {
               </div>
               {!headerCollapsed && (
                 <p className="text-[11px] text-amber-200/80 truncate">
-                  Tổng {visibleMembers.length} người • {generationsList.length} đời • Còn sống{' '}
-                  {summaryCounts.alive} • Đã mất {summaryCounts.deceased} • Liệt sỹ{' '}
+                  Tổng {visibleMembers.length} người • {generationsList.filter((d) => d > 0).length} đời{generationsList.includes(0) ? ' + Thủy tổ' : ''} • Còn sống{' '}
+                  {summaryCounts.alive} • Đã mất {summaryCounts.deceased}
+                  {summaryCounts.unknown > 0 ? ` • Chưa xác nhận ${summaryCounts.unknown}` : ''} • Liệt sỹ{' '}
                   {summaryCounts.martyrs}
                 </p>
               )}
@@ -989,10 +994,10 @@ export function App() {
               }
               className="px-2.5 py-1 rounded-lg border border-amber-300 bg-white font-semibold"
             >
-              <option value="all">Tất cả Đời (1–{generationsList[generationsList.length - 1] || 9})</option>
+              <option value="all">Tất cả Đời (1–{generationsList[generationsList.length - 1] || 9}){generationsList.includes(0) ? ' + Thủy tổ' : ''}</option>
               {generationsList.map((d) => (
                 <option key={d} value={d}>
-                  Đời thứ {d}
+                  {d === 0 ? 'Thủy tổ' : `Đời thứ ${d}`}
                 </option>
               ))}
             </select>
@@ -1005,6 +1010,7 @@ export function App() {
               <option value="all">Sống & Đã mất</option>
               <option value="con_song">Còn sống</option>
               <option value="da_mat">Đã mất</option>
+              <option value="chua_ro">Chưa xác nhận</option>
             </select>
 
             <select
@@ -1078,7 +1084,7 @@ export function App() {
                       : 'bg-sky-50 border-sky-200 text-sky-900 hover:bg-sky-100'
                 }`}
               >
-                [Đ{m.doi}] {m.ho_ten}
+                [{m.doi === 0 ? 'Thủy tổ' : `Đ${m.doi}`}] {m.ho_ten}
               </button>
             ))}
           </div>
@@ -1353,8 +1359,10 @@ export function App() {
           const restored: Member = {
             ...member,
             [field]:
-              field === 'doi' || field === 'thu_tu'
-                ? Math.max(1, parseInt(raw, 10) || 1)
+              field === 'doi'
+                ? (() => { const d = parseInt(raw, 10); return Number.isFinite(d) && d >= 0 ? d : 1; })()
+                : field === 'thu_tu'
+                  ? Math.max(1, parseInt(raw, 10) || 1)
                 : field === 'chua_xac_minh' || field === 'hien_thi_in'
                   ? raw === '1' || raw === 'true'
                   : raw,
