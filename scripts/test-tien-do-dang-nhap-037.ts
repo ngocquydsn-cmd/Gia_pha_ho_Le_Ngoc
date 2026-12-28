@@ -79,7 +79,7 @@ check('ô "Bạn là ai" đầu bảng cho cả Admin và Thành viên', prog.in
 check('bảng Tiến độ không còn Copy link chi / bảng ngang tràn điện thoại', !prog.includes('Copy link chi') && !prog.includes('data-copy-link-chi') && !prog.includes('overflow-x-auto') && !prog.includes('<table'));
 check('nút Hiển thị danh sách từng chi cho cả Thành viên và Admin', prog.includes('data-hien-thi-danh-sach-chi') && prog.includes("'Hiển thị danh sách'") && prog.includes('nutDanhSach(b.head.id)'));
 check('lọc Tất cả/Đã/Chưa phía trên danh sách chi', prog.includes("data-loc-tien-do={value}") && prog.includes("['tat_ca', 'Tất cả']") && prog.includes("['da', 'Đã xác nhận']") && prog.includes("['chua', 'Chưa xác nhận']"));
-check('danh sách chi lọc đúng trạng thái, hiện tên+đời, không ID', prog.includes("m.xac_nhan === 'da_xac_nhan'") && prog.includes("m.xac_nhan !== 'da_xac_nhan'") && prog.includes('Đời {m.doi}') && !prog.includes('{m.id}</'));
+check('danh sách chi lọc đúng trạng thái, hiện tên+đời, không ID', prog.includes("m.xac_nhan === 'da_xac_nhan'") && prog.includes("m.xac_nhan !== 'da_xac_nhan'") && prog.includes('{doiLabel(m.doi)}') && !prog.includes('{m.id}</'));
 check('danh sách hiện năm sinh/năm mất/ngày giỗ, thiếu hiện dấu gạch', prog.includes('Năm sinh: {chiNam(m.nam_sinh)') && prog.includes('Năm mất: {chiNam(m.ngay_mat)') && prog.includes('Ngày giỗ:') && prog.includes("m.ngay_gio_am ? `${m.ngay_gio_am} ÂL` : '—'"));
 check('chưa xác nhận có nút XÁC NHẬN cam đủ lớn', prog.includes('data-xac-nhan-cam') && prog.includes('bg-orange-500') && prog.includes('min-h-11') && prog.includes("'XÁC NHẬN'"));
 check('đã xác nhận huy hiệu xanh lá', prog.includes('data-da-xac-nhan-xanh') && prog.includes('bg-emerald-600') && prog.includes('Đã xác nhận'));

@@ -75,6 +75,9 @@ for (const m of members) {
   if (!['xuat_dinh', 'vo_dau', 'con_gai'].includes(m.vai_tro)) {
     errors.push(`Dòng ${m._line} (${m.id}): vai_tro không hợp lệ "${m.vai_tro}".`);
   }
+  if (!['', 'con_song', 'da_mat', 'chua_ro'].includes(m.trang_thai)) {
+    errors.push(`Dòng ${m._line} (${m.id}): trang_thai không hợp lệ "${m.trang_thai}" (để trống = chưa xác nhận).`);
+  }
   if (!['Nam', 'Nu'].includes(m.gioi_tinh)) {
     errors.push(`Dòng ${m._line} (${m.id}): gioi_tinh không hợp lệ "${m.gioi_tinh}".`);
   }
@@ -82,7 +85,7 @@ for (const m of members) {
     errors.push(`Dòng ${m._line} (${m.id}): chua_xac_minh chỉ nhận "" / "0" / "1", gặp "${m.chua_xac_minh}".`);
   }
   const doi = Number(m.doi);
-  if (!Number.isInteger(doi) || doi < 1) {
+  if (!Number.isInteger(doi) || doi < 0) {
     errors.push(`Dòng ${m._line} (${m.id}): doi không hợp lệ "${m.doi}".`);
   }
 }
@@ -108,7 +111,10 @@ for (const m of members) {
         warnings.push(`Chênh tuổi vợ-chồng > 35: ${h.ho_ten} (${yH}) & ${m.ho_ten} (${yW}).`);
       }
     }
-  } else if (doi > 1) {
+  } else if (doi === 0) {
+    if (m.vai_tro !== 'xuat_dinh') errors.push(`Dòng ${m._line} (${m.id}): Thủy tổ (doi=0) phải là xuat_dinh.`);
+    if (m.id_bo || m.id_me) errors.push(`Dòng ${m._line} (${m.id}): Thủy tổ (doi=0) không nối id_bo/id_me.`);
+  } else if (doi >= 1 && (doi > 1 || m.id_bo)) {
     if (!m.id_bo || !byId.has(m.id_bo)) {
       errors.push(`Dòng ${m._line} (${m.id}): Đời ${doi} thiếu hoặc sai id_bo "${m.id_bo}".`);
     } else {
@@ -177,6 +183,8 @@ for (const m of members) {
 // Bảng quy tắc R1–R8 (module dùng chung src/utils/dataRules.mjs).
 const ruleMembers = members.map((m) => ({
   ...m,
+  // Ô trang_thai trống = chưa xác nhận còn sống/đã mất (chua_ro).
+  trang_thai: m.trang_thai === '' ? 'chua_ro' : m.trang_thai,
   doi: Number(m.doi),
   thu_tu: Number(m.thu_tu),
   chua_xac_minh: m.chua_xac_minh === '1',
@@ -186,6 +194,7 @@ const ruleResult = checkDataRules(ruleMembers, {
     total: ruleMembers.length,
     alive: ruleMembers.filter((m) => m.trang_thai === 'con_song').length,
     dead: ruleMembers.filter((m) => m.trang_thai === 'da_mat').length,
+    unknown: ruleMembers.filter((m) => m.trang_thai === 'chua_ro').length,
   },
 });
 console.log('📋 Kiểm tra tự động R1–R8:');
