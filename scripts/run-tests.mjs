@@ -47,6 +47,7 @@ const tsTests = [
   'scripts/test-thong-ke-tong.ts',
   'scripts/test-cu-to-20261222.ts',
   'scripts/test-thuy-to.ts',
+  'scripts/test-nhap-csv-chuan.ts',
   'scripts/test-pha-ky-046.ts',
   'scripts/test-pdf-chia-to-046.ts',
   'scripts/test-xem-cay-047.ts',

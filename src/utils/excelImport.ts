@@ -5,7 +5,7 @@
 // Không dùng gói npm `xlsx` (SheetJS). Đọc .xlsx bằng `read-excel-file`.
 import type { Member } from '../types/genealogy';
 import { boDau, writeTenBoMarker } from './lineage';
-import { parseCSV } from './csv';
+import { parseCSV, parseCSVToMembers } from './csv';
 
 export const EXCEL_MAX_BYTES = 2 * 1024 * 1024;
 export const EXCEL_MAX_ROWS = 5000;
@@ -151,6 +151,146 @@ function gioiTinhOf(raw: string): 'Nam' | 'Nu' | null {
   if (t === 'nam' || t === 'trai' || t === 'm') return 'Nam';
   if (t === 'nu' || t === 'gai' || t === 'f') return 'Nu';
   return null;
+}
+
+/** Cột nhận diện file CSV chuẩn 23/26 cột (id,ho_ten,vai_tro,...,id_me). */
+const STANDARD_CSV_MARKERS = ['id', 'ho_ten', 'vai_tro', 'gioi_tinh', 'doi', 'thu_tu', 'trang_thai'];
+
+/**
+ * File có phải CSV chuẩn 23/26 cột không (dòng đầu là tiêu đề máy:
+ * id,ho_ten,vai_tro,...). File mẫu STT/đơn giản không khớp các cột này.
+ */
+export function isStandardCsvRows(rows: unknown[][]): boolean {
+  const header = (rows[0] ?? []).map((c) =>
+    String(c ?? '').replace(/^\uFEFF/, '').trim().toLowerCase(),
+  );
+  return STANDARD_CSV_MARKERS.every((col) => header.includes(col));
+}
+
+export interface StandardCsvImportResult {
+  /** Toàn bộ người trong file, giữ nguyên mọi trường (doi=0, chua_ro...). */
+  members: Member[];
+  errors: ExcelIssue[];
+  warnings: ExcelIssue[];
+}
+
+function csvEscapeCell(v: string): string {
+  return /[",\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
+}
+
+/**
+ * Đọc file CSV chuẩn 23/26 cột thành danh sách người, giữ nguyên mọi
+ * trường: doi=0 (Thủy tổ), trang_thai trống -> chua_ro, chua_xac_minh,
+ * id_me. Lỗi cấu trúc (thiếu cột, trùng id, giá trị sai, tham chiếu
+ * bố/mẹ/chồng không tồn tại) là lỗi đỏ: không mở so sánh, không ghi gì.
+ * - replaceAll=true: tham chiếu phải nằm trong chính file.
+ * - replaceAll=false (chỉ thêm): tham chiếu được trỏ người đã có trên
+ *   cây, nhưng id trùng người đã có là lỗi (không ghi đè âm thầm) —
+ *   muốn thay người cũ thì tích "Thay toàn bộ".
+ */
+export function parseStandardCsvRows(
+  rows: unknown[][],
+  existing: Member[],
+  replaceAll: boolean,
+): StandardCsvImportResult {
+  const errors: ExcelIssue[] = [];
+  const warnings: ExcelIssue[] = [];
+  const text = rows
+    .map((cells) => (cells ?? []).map((c) => csvEscapeCell(cellText(c, 'text').text)).join(','))
+    .join('\n');
+  const parsed = parseCSVToMembers(text);
+  for (const e of parsed.errors) errors.push({ row: 0, message: e });
+  const members = parsed.members;
+  if (members.length === 0 && errors.length === 0) {
+    errors.push({ row: 0, message: 'File CSV chưa có người nào. Điền từ dòng dưới tiêu đề.' });
+  }
+
+  // Kiểm giá trị thô mà parseCSVToMembers tự suy đoán khi sai (doi,
+  // thu_tu, vai_tro, gioi_tinh, trang_thai, chua_xac_minh): sai là lỗi
+  // đỏ rõ ràng, không âm thầm sửa.
+  const header = (rows[0] ?? []).map((c) =>
+    String(c ?? '').replace(/^\uFEFF/, '').trim().toLowerCase(),
+  );
+  const colIdx = new Map(header.map((h, i) => [h, i]));
+  const raw = (cells: unknown[], col: string) => {
+    const i = colIdx.get(col);
+    return i === undefined ? '' : cellText(cells[i], 'text').text;
+  };
+  rows.slice(1).forEach((cellsRaw, i) => {
+    const cells = cellsRaw ?? [];
+    if (!cells.some((c) => cellText(c, 'text').text !== '')) return;
+    const row = i + 2;
+    if (!raw(cells, 'ho_ten')) errors.push({ row, column: 'ho_ten', message: 'Chưa có họ tên.' });
+    if (!/^\d+$/.test(raw(cells, 'doi'))) {
+      errors.push({ row, column: 'doi', message: `"${raw(cells, 'doi')}" không phải số đời (0 = Thủy tổ, 1 = Cụ Tổ).` });
+    }
+    if (!/^[1-9]\d*$/.test(raw(cells, 'thu_tu'))) {
+      errors.push({ row, column: 'thu_tu', message: `"${raw(cells, 'thu_tu')}" không phải thứ tự hợp lệ (số nguyên từ 1).` });
+    }
+    if (!['xuat_dinh', 'con_gai', 'vo_dau'].includes(raw(cells, 'vai_tro'))) {
+      errors.push({ row, column: 'vai_tro', message: `"${raw(cells, 'vai_tro')}" không đúng. Chỉ ghi xuat_dinh, con_gai hoặc vo_dau.` });
+    }
+    if (!['Nam', 'Nu'].includes(raw(cells, 'gioi_tinh'))) {
+      errors.push({ row, column: 'gioi_tinh', message: `"${raw(cells, 'gioi_tinh')}" không đúng. Chỉ ghi Nam hoặc Nu.` });
+    }
+    if (!['', 'con_song', 'da_mat', 'chua_ro'].includes(raw(cells, 'trang_thai'))) {
+      errors.push({ row, column: 'trang_thai', message: `"${raw(cells, 'trang_thai')}" không đúng. Chỉ ghi con_song, da_mat hoặc để trống (chưa xác nhận).` });
+    }
+    if (colIdx.has('chua_xac_minh') && !['', '0', '1', 'true', 'false'].includes(raw(cells, 'chua_xac_minh').toLowerCase())) {
+      errors.push({ row, column: 'chua_xac_minh', message: `"${raw(cells, 'chua_xac_minh')}" không đúng. Chỉ ghi 1, 0 hoặc để trống.` });
+    }
+  });
+
+  // Tham chiếu bố/mẹ/chồng phải tồn tại (trong file; thêm-mới thì được
+  // trỏ người đã có trên cây), không trỏ chính mình.
+  const fileIds = new Set(members.map((m) => m.id));
+  const existingIds = new Set(existing.map((m) => m.id));
+  const rowOfId = new Map<string, number>();
+  rows.slice(1).forEach((cellsRaw, i) => {
+    const id = raw(cellsRaw ?? [], 'id');
+    if (id && !rowOfId.has(id)) rowOfId.set(id, i + 2);
+  });
+  for (const m of members) {
+    const row = rowOfId.get(m.id) ?? 0;
+    const refs: [string, string][] = [
+      ['id_bo', m.id_bo],
+      ['id_me', m.id_me],
+      ['id_chong', m.id_chong],
+    ];
+    for (const [col, ref] of refs) {
+      if (!ref) continue;
+      if (ref === m.id) {
+        errors.push({ row, column: col, message: `${col} trỏ về chính mình (${ref}).` });
+      } else if (!fileIds.has(ref) && (replaceAll || !existingIds.has(ref))) {
+        errors.push({
+          row,
+          column: col,
+          message: replaceAll
+            ? `${col} "${ref}" không có trong file. Thay toàn bộ thì mọi bố/mẹ/chồng phải nằm trong file.`
+            : `${col} "${ref}" không có trong file và cũng không có trên cây hiện tại.`,
+        });
+      }
+    }
+  }
+
+  // Chỉ thêm: id đã có trên cây là lỗi rõ ràng, không ghi đè âm thầm.
+  if (!replaceAll) {
+    const colliding = members.filter((m) => existingIds.has(m.id));
+    if (colliding.length > 0) {
+      errors.push({
+        row: 0,
+        message:
+          `File có ${colliding.length} người trùng mã với cây hiện tại (vd ${colliding
+            .slice(0, 3)
+            .map((m) => m.id)
+            .join(', ')}). ` +
+          'Chưa nhập gì để tránh ghi đè âm thầm. Muốn thay cây hiện tại bằng file này ' +
+          'thì tích "Thay toàn bộ dữ liệu hiện tại bằng file này" rồi chọn lại file.',
+      });
+    }
+  }
+
+  return { members: errors.length > 0 ? [] : members, errors, warnings };
 }
 
 /**

@@ -211,6 +211,7 @@ export function applySelectedDiff(
   proposed: Member[],
   diff: MemberDiffResult,
   selectedKeys: Set<string>,
+  opts: { skipSiblingOrderShift?: boolean } = {},
 ): SelectedWritePlan {
   const currentById = new Map(current.map((m) => [m.id, m]));
   const proposedById = new Map(proposed.map((m) => [m.id, m]));
@@ -240,8 +241,12 @@ export function applySelectedDiff(
   // Chèn/dịch thứ tự anh chị em: thêm con Thứ N thì anh chị em cũ >= N
   // tự +1, sửa thu_tu/xoá người cũng dịch/đóng hở — các hàng bị dịch
   // được thêm vào kế hoạch ghi để ghi nhật ký thu_tu như hàng sửa tay.
-  const shifted = applySiblingOrderShift(current, [...rowsById.values()], deleteIds);
-  const rowsToWrite = shifted.changedRows;
+  // Thay toàn bộ (skipSiblingOrderShift): proposed là danh sách đầy đủ
+  // đúng như file/snapshot, giữ nguyên thu_tu trong file, không đánh lại
+  // theo cây cũ sắp bị xóa.
+  const rowsToWrite = opts.skipSiblingOrderShift
+    ? [...rowsById.values()]
+    : applySiblingOrderShift(current, [...rowsById.values()], deleteIds).changedRows;
   const expectedVersions = new Map<string, number | null>();
   for (const row of rowsToWrite) {
     const cur = currentById.get(row.id);
