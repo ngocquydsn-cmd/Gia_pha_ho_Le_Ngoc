@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { Check, ChevronDown, ChevronUp, List, ShieldCheck, X } from 'lucide-react';
 import type { Member, MemberConfirmation, PendingRequest } from '../../types/genealogy';
-import { XAC_NHAN_LABELS } from '../../types/genealogy';
+import { XAC_NHAN_LABELS, doiLabel } from '../../types/genealogy';
 import {
   allDisputes,
   branchProgress,
@@ -158,7 +158,7 @@ export function ConfirmationProgressModal({
                 <button type="button" onClick={() => onOpenMember(m)} className="min-w-0 flex-1 text-left cursor-pointer">
                   <span className="block break-words text-sm font-bold text-stone-900">{m.ho_ten}</span>
                   <span className="mt-0.5 block text-xs leading-relaxed text-stone-600">
-                    Đời {m.doi} • Năm sinh: {chiNam(m.nam_sinh) || '—'} • Năm mất: {chiNam(m.ngay_mat) || '—'} • Ngày giỗ: {m.ngay_gio_am ? `${m.ngay_gio_am} ÂL` : '—'}
+                    {doiLabel(m.doi)} • Năm sinh: {chiNam(m.nam_sinh) || '—'} • Năm mất: {chiNam(m.ngay_mat) || '—'} • Ngày giỗ: {m.ngay_gio_am ? `${m.ngay_gio_am} ÂL` : '—'}
                   </span>
                 </button>
                 {isConfirmed ? (
@@ -210,7 +210,7 @@ export function ConfirmationProgressModal({
       >
         <span className="font-bold text-stone-900 text-sm">{m.ho_ten}</span>
         <span className="block text-xs text-stone-500">
-          Đời {m.doi} • {distinctDungNames(confirmations, m.id).length} lượt "Đúng" khác người
+          {doiLabel(m.doi)} • {distinctDungNames(confirmations, m.id).length} lượt "Đúng" khác người
           {disputes.has(m.id) &&
             ` • Tranh chấp ô: ${disputes.get(m.id)!.map((c) => c.field).join(', ')}`}
         </span>
@@ -325,7 +325,7 @@ export function ConfirmationProgressModal({
                         {b.head.ho_ten}
                       </button>
                       <div className="text-xs text-stone-600">
-                        Đời {b.head.doi} • Đã xác nhận {b.confirmed}/{b.total}
+                        {doiLabel(b.head.doi)} • Đã xác nhận {b.confirmed}/{b.total}
                         {b.waiting > 0 && ` • Chờ duyệt ${b.waiting}`}
                         {b.disputed > 0 && ` • Tranh chấp ${b.disputed}`}
                       </div>
@@ -343,7 +343,7 @@ export function ConfirmationProgressModal({
             <div className="flex flex-wrap gap-1.5">
               {byGeneration.map((g) => (
                 <span key={g.doi} className="px-2.5 py-1 rounded-lg border border-stone-200 bg-white text-xs font-semibold">
-                  Đời {g.doi}: {g.confirmed}/{g.total}
+                  {doiLabel(g.doi)}: {g.confirmed}/{g.total}
                   {g.waiting > 0 && ` • chờ ${g.waiting}`}
                   {g.disputed > 0 && ` • tranh chấp ${g.disputed}`}
                 </span>

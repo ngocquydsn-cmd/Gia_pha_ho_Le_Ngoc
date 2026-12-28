@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Search, ShieldCheck, X } from 'lucide-react';
 import type { Member } from '../../types/genealogy';
+import { doiLabel } from '../../types/genealogy';
 import { confirmerLabel, untickNote } from '../../utils/confirmation';
 import { isPrintVisible } from '../../utils/printVisibility';
 
@@ -123,7 +124,7 @@ export function ConfirmationListModal({ open, members, onOpenMember, onClose, on
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block font-bold text-stone-900 text-base">
-                      {m.ho_ten} <span className="font-semibold text-stone-500">• Đời {m.doi}</span>
+                      {m.ho_ten} <span className="font-semibold text-stone-500">• {doiLabel(m.doi)}</span>
                     </span>
                     {who ? (
                       <span className="block text-sm text-stone-600">
