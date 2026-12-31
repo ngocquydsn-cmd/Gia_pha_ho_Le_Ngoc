@@ -1,4 +1,7 @@
 import React from 'react';
+import type { TreeDensity, TreeTextMode } from '../../utils/treeLayout';
+
+export type { TreeDensity, TreeTextMode };
 
 /** Ba thao tác mở/thu cây — trạng thái nằm trong OrgChartCanvas, App gọi qua đây. */
 export type TreeDisplayMode = 'default' | 'all' | 'collapsed' | 'single';
@@ -17,6 +20,15 @@ export interface TreeControlActions {
   singleDoi?: number | null;
   /** Thao tác vừa bấm — một nguồn duy nhất để highlight đúng nút ở mọi breakpoint. */
   activeMode?: TreeDisplayMode;
+  /** Chữ dọc (tên từng từ một hàng, cây gọn ngang) / chữ ngang như cũ — chỉ cây màn hình. */
+  textMode?: TreeTextMode;
+  onTextModeChange?: (mode: TreeTextMode) => void;
+  /** Mật độ chữ dọc: gọn như bản in (mặc định) / thoáng như cũ. */
+  density?: TreeDensity;
+  onDensityChange?: (mode: TreeDensity) => void;
+  /** Màu theo nhánh đời 3 — cây màn hình + bản in cùng một lựa chọn. */
+  branchColor?: boolean;
+  onBranchColorChange?: (on: boolean) => void;
 }
 
 interface TreeDisplayControlsProps {
@@ -44,8 +56,10 @@ export const TreeDisplayControls: React.FC<TreeDisplayControlsProps> = ({
 
   const legendText = onHeader ? 'text-amber-50' : '';
   const dot = onHeader ? 'text-amber-300/50' : 'text-stone-300';
-  const btnBase =
-    'px-2 py-0.5 rounded-md font-medium transition cursor-pointer whitespace-nowrap';
+  // Panel điện thoại: nút cao tối thiểu 44px cho dễ chạm, không tràn ngang.
+  const btnBase = onHeader
+    ? 'px-2 py-0.5 rounded-md font-medium transition cursor-pointer whitespace-nowrap'
+    : 'min-h-11 px-3 py-2 rounded-md font-medium transition cursor-pointer whitespace-nowrap';
   const btnPrimary = onHeader
     ? 'bg-amber-400 hover:bg-amber-300 text-amber-950 font-bold'
     : 'bg-red-50 hover:bg-red-100 text-red-900 border border-red-200';
@@ -137,6 +151,71 @@ export const TreeDisplayControls: React.FC<TreeDisplayControlsProps> = ({
           title="Thu gọn"
         >
           Thu gọn
+        </button>
+        <span className={`hidden sm:inline ${dot}`}>|</span>
+        <span className={`font-bold ${onHeader ? legendText : 'text-red-900'}`}>Tên:</span>
+        <button
+          type="button"
+          aria-pressed={(actions?.textMode ?? 'doc') === 'doc'}
+          onClick={() => {
+            actions?.onTextModeChange?.('doc');
+            onAction?.();
+          }}
+          className={`${btnBase} ${(actions?.textMode ?? 'doc') === 'doc' ? btnPrimary : btnPlain}`}
+          title="Tên viết dọc từng từ một hàng — cây gọn chiều ngang"
+        >
+          Chữ dọc
+        </button>
+        <button
+          type="button"
+          aria-pressed={actions?.textMode === 'ngang'}
+          onClick={() => {
+            actions?.onTextModeChange?.('ngang');
+            onAction?.();
+          }}
+          className={`${btnBase} ${actions?.textMode === 'ngang' ? btnPrimary : btnPlain}`}
+          title="Tên viết ngang như cũ"
+        >
+          Chữ ngang
+        </button>
+        <span className={`hidden sm:inline ${dot}`}>|</span>
+        <span className={`font-bold ${onHeader ? legendText : 'text-red-900'}`}>Mật độ:</span>
+        <button
+          type="button"
+          aria-pressed={(actions?.density ?? 'gon') === 'gon'}
+          onClick={() => {
+            actions?.onDensityChange?.('gon');
+            onAction?.();
+          }}
+          className={`${btnBase} ${(actions?.density ?? 'gon') === 'gon' ? btnPrimary : btnPlain}`}
+          title="Ô hẹp, khoảng cách nhỏ như bản in theo cành — nhìn toàn cảnh gọn nhất (chữ dọc)"
+        >
+          Gọn như bản in
+        </button>
+        <button
+          type="button"
+          aria-pressed={actions?.density === 'thoang'}
+          onClick={() => {
+            actions?.onDensityChange?.('thoang');
+            onAction?.();
+          }}
+          className={`${btnBase} ${actions?.density === 'thoang' ? btnPrimary : btnPlain}`}
+          title="Ô chữ dọc thoáng như trước — chữ to, dễ bấm hơn"
+        >
+          Thoáng
+        </button>
+        <span className={`hidden sm:inline ${dot}`}>|</span>
+        <button
+          type="button"
+          aria-pressed={actions?.branchColor ?? true}
+          onClick={() => {
+            actions?.onBranchColorChange?.(!(actions?.branchColor ?? true));
+            onAction?.();
+          }}
+          className={`${btnBase} ${(actions?.branchColor ?? true) ? btnPrimary : btnPlain}`}
+          title="Mỗi nhánh đời 3 một màu nhẹ chạy xuống con cháu (cả cây màn hình và bản in). Bấm để tắt/bật"
+        >
+          Màu theo nhánh
         </button>
       </div>
     </div>

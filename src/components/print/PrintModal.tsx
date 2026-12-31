@@ -24,6 +24,7 @@ import {
 } from '../../utils/printExport';
 import { hiddenPrintRows } from '../../utils/printVisibility';
 import { CacKieuInMoi } from '../../features/in-moi/CacKieuInMoi';
+import { docMauTheoNhanh, luuMauTheoNhanh } from '../../utils/branchColors';
 
 interface Props {
   open: boolean;
@@ -84,6 +85,12 @@ function formatMb(bytes: number): string {
 export function PrintModal({ open, onClose, members, settings, avatarUrls, isAdmin, editorName = '', onEditorNameChange, onLogFinalExport, onOpenMember }: Props) {
   const [scopeKind] = useState<PrintScopeKind>('poster');
   const [printChoice, setPrintChoice] = useState<PrintChoice>('hard');
+  // Màu theo nhánh: cùng lựa chọn với nút trên cây, nhớ trên máy.
+  const [mauTheoNhanh, setMauTheoNhanh] = useState<boolean>(() => docMauTheoNhanh());
+  const doiMauTheoNhanh = (on: boolean) => {
+    setMauTheoNhanh(on);
+    luuMauTheoNhanh(on);
+  };
   const [branchRootId, setBranchRootId] = useState<string>('');
   const [oneGenDoi, setOneGenDoi] = useState<number>(6);
   const [calligraphyLeft, setCalligraphyLeft] = useState(
@@ -171,7 +178,7 @@ export function PrintModal({ open, onClose, members, settings, avatarUrls, isAdm
     let cancelled = false;
     (printChoice === 'hard' ? renderHardPrintCanvas : renderPosterCanvas)(
       filterMembersForScope(members, scope),
-      { targetWidth: 1200, calligraphyLeft, calligraphyRight , ten_ho: settings?.ten_ho, cau_doi_trai: settings?.cau_doi_trai, cau_doi_phai: settings?.cau_doi_phai },
+      { targetWidth: 1200, calligraphyLeft, calligraphyRight , ten_ho: settings?.ten_ho, cau_doi_trai: settings?.cau_doi_trai, cau_doi_phai: settings?.cau_doi_phai, mauTheoNhanh },
     ).then((r) => ({
       canvas: r.canvas,
       width: r.canvas.width,
@@ -199,7 +206,7 @@ export function PrintModal({ open, onClose, members, settings, avatarUrls, isAdm
     return () => {
       cancelled = true;
     };
-  }, [open, scope, scopeKind, branchRootId, members, avatarUrls, calligraphyLeft, calligraphyRight, printChoice]);
+  }, [open, scope, scopeKind, branchRootId, members, avatarUrls, calligraphyLeft, calligraphyRight, printChoice, mauTheoNhanh]);
 
 
   // Anh Hán 16/12/2026: điện thoại và máy tính đều xuất khổ đầy đủ
@@ -219,6 +226,7 @@ export function PrintModal({ open, onClose, members, settings, avatarUrls, isAdm
           ten_ho: settings?.ten_ho,
           cau_doi_trai: settings?.cau_doi_trai,
           cau_doi_phai: settings?.cau_doi_phai,
+          mauTheoNhanh,
         });
         const blob = await canvasToJpegBlob(r.canvas);
         return { blob, label: r.label, width: r.canvas.width, height: r.canvas.height };
@@ -381,6 +389,19 @@ export function PrintModal({ open, onClose, members, settings, avatarUrls, isAdm
                 </button>
               ))}
             </div>
+            <label className="flex items-start gap-2 mb-3 rounded-xl border border-stone-200 bg-white px-3 py-2 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={mauTheoNhanh}
+                onChange={(e) => doiMauTheoNhanh(e.target.checked)}
+                className="mt-0.5 h-4 w-4 accent-red-800"
+              />
+              <span className="text-sm text-stone-800">
+                <b>Màu theo nhánh</b> — mỗi nhánh Đời 3 một màu nền nhẹ chạy xuống con cháu
+                (vợ nhạt hơn), kèm chú giải tên nhánh trên bản in. Bỏ tích để in màu cũ.
+                Lựa chọn này dùng chung với nút Màu theo nhánh trên cây.
+              </span>
+            </label>
             <div className="text-sm text-stone-700 mb-2">
               Đang chọn: <b>{choiceInfo.title}</b> — khổ 120×240 đủ đời — <b>{scopeCount} người</b>
             </div>

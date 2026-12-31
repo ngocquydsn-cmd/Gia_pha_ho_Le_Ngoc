@@ -25,6 +25,7 @@ import { PhaKyBook } from './PhaKyBook';
 import { KHO_GIAY_MM, TI_LE_IN, keHoachChiaTo, taoPdfChiaTo, type KhoGiay, type TiLeIn } from './pdfChiaTo';
 import { KHO_VE_THU, canvasCoNet, giaiPhongCanvas } from './veAnToan';
 import { BanInVr6 } from './ban-in-vr6/BanInVr6';
+import { docMauTheoNhanh } from '../../utils/branchColors';
 
 type BanCat = 'hard' | 'poster';
 const BAN_CAT: { id: BanCat; ten: string; tenFile: string }[] = [
@@ -83,6 +84,7 @@ export function CacKieuInMoi({ members, settings, scope, calligraphyLeft, callig
             ten_ho: settings?.ten_ho,
             cau_doi_trai: settings?.cau_doi_trai,
             cau_doi_phai: settings?.cau_doi_phai,
+            mauTheoNhanh: docMauTheoNhanh(),
           });
           canvas = r.canvas;
           if (!canvasCoNet(canvas)) throw new Error(`Máy này vẽ ảnh ${canvas.width}×${canvas.height}px bị trắng.`);
@@ -112,7 +114,7 @@ export function CacKieuInMoi({ members, settings, scope, calligraphyLeft, callig
 
   return (
     <section className="kieu-in-moi">
-      {phaKyOpen && <PhaKyBook members={members} tenHo={settings?.ten_ho} onClose={() => setPhaKyOpen(false)} />}
+      {phaKyOpen && <PhaKyBook members={members} tenHo={settings?.ten_ho} cauDoiTrai={settings?.cau_doi_trai || calligraphyLeft} cauDoiPhai={settings?.cau_doi_phai || calligraphyRight} onClose={() => setPhaKyOpen(false)} />}
       <h3 className="font-bold text-stone-800 mb-1 flex items-center gap-2">
         <BookOpen className="w-4 h-4 text-red-800" /> 5. Kiểu in mới (lựa chọn thêm)
       </h3>

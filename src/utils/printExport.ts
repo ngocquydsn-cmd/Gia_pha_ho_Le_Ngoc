@@ -5,6 +5,12 @@ import { drawPoster } from './posterDraw';
 import { measureRowPoster, type RowLayoutOptions } from './posterRowLayout';
 import { membersForPrint } from './printVisibility';
 import {
+  assignBranches,
+  branchColorOf,
+  NEUTRAL_BRANCH,
+  type BranchInfo,
+} from './branchColors';
+import {
   AVATAR_PRIMARY_PX,
   AVATAR_WIFE_PX,
   buildOrgTreeLayout,
@@ -521,13 +527,22 @@ function drawFamilyCard(
   directGrandsonIds: Set<string>,
   bannerImg: HTMLImageElement | null,
   avatarImages?: Map<string, HTMLImageElement | null>,
+  branchInfo?: BranchInfo | null,
 ) {
   const m = card.member;
   const k = card.isFounder ? ROOT_SCALE : 1;
   // Con dâu chưa rõ chồng: ô gia đình đỏ như ô con trai, dòng đỏ
   // "- CHƯA RÕ CHỒNG" trên, con dâu đen dưới (chuẩn 15:23 13/12).
   const standalone = isStandaloneDaughterInLaw(m);
-  const theme = roleColors(standalone ? 'xuat_dinh' : m.vai_tro);
+  const roleTheme = roleColors(standalone ? 'xuat_dinh' : m.vai_tro);
+  // Màu theo nhánh đời 3 (Thủy tổ/Cụ Tổ giữ màu cũ).
+  const palette =
+    branchInfo && !card.isFounder && m.doi > 1
+      ? branchColorOf(branchInfo, m) ?? NEUTRAL_BRANCH
+      : null;
+  const theme = palette
+    ? { ...roleTheme, border: palette.border, topBar: palette.border, topBarText: palette.onBorder, bgTop: palette.bg }
+    : roleTheme;
   const x = card.x;
   const y = card.y;
   const w = card.width;
@@ -573,7 +588,7 @@ function drawFamilyCard(
   else rr(ctx, x, bodyY, w, bodyH, 12 * k);
   const bg = ctx.createLinearGradient(x, bodyY, x, bodyY + bodyH);
   bg.addColorStop(0, theme.bgTop);
-  bg.addColorStop(1, '#ffffff');
+  bg.addColorStop(1, palette ? palette.bg : '#ffffff');
   ctx.fillStyle = bg;
   ctx.fill();
   ctx.lineWidth = 2 * k;
@@ -670,6 +685,10 @@ function drawFamilyCard(
   // Con dâu chưa rõ chồng nằm ở dòng vợ này, dưới dòng đỏ placeholder.
   let rowY = bodyY + headerH + husbandBlockH;
   for (const wife of standalone ? [m, ...card.wives] : card.wives) {
+    if (palette) {
+      ctx.fillStyle = palette.wifeBg;
+      ctx.fillRect(x + 2 * k, rowY, w - 4 * k, wifeRowHeight(wife, false, Boolean(avatarImages?.has(wife.id))) * k);
+    }
     // Vạch phân cách.
     ctx.strokeStyle = COLORS.divider;
     ctx.lineWidth = 1 * k;
@@ -777,7 +796,7 @@ export function printFileName(scope: PrintScope, members: Member[]): string {
 export async function renderPrintCanvas(
   members: Member[],
   scope: PrintScope,
-  opts?: { targetWidth?: number; avatarUrls?: Map<string, string> },
+  opts?: { targetWidth?: number; avatarUrls?: Map<string, string>; mauTheoNhanh?: boolean },
 ): Promise<PrintRenderResult> {
   await document.fonts.ready;
   const filtered = filterMembersForScope(members, scope);
@@ -964,8 +983,15 @@ export async function renderPrintCanvas(
     ctx.setLineDash([]);
     ctx.globalAlpha = 1;
   }
+  const branchInfo =
+    opts?.mauTheoNhanh === false
+      ? null
+      : (() => {
+          const info = assignBranches(members);
+          return info.roots.length >= 2 ? info : null;
+        })();
   for (const card of layout.cards) {
-    drawFamilyCard(ctx, card, eldestSonIds, directGrandsonIds, bannerImg, avatarImages);
+    drawFamilyCard(ctx, card, eldestSonIds, directGrandsonIds, bannerImg, avatarImages, branchInfo);
   }
   ctx.restore();
 
@@ -1048,6 +1074,8 @@ export interface PosterOptions {
   calligraphyRight?: string;
   targetWidth?: number;
   ten_ho?: string; cau_doi_trai?: string; cau_doi_phai?: string;
+  /** Màu theo nhánh đời 3 trên bản in (mặc định BẬT). */
+  mauTheoNhanh?: boolean;
 }
 
 /** Chọn phương án xếp: ô ngang, chữ đời 1–4 to lên (posterChosenOptions). */

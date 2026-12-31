@@ -16,6 +16,7 @@ export interface TuyChonAnhVr6 {
   calligraphyRight?: string;
   targetWidth?: number;
   ten_ho?: string; cau_doi_trai?: string; cau_doi_phai?: string;
+  mauTheoNhanh?: boolean;
 }
 
 /** Ảnh khung nét (anh cung cấp sau, ≥9600px); chưa có thì dùng khung thường. */
@@ -79,6 +80,7 @@ export async function veAnhBanInGiaPha(allMembers: Member[], opts?: TuyChonAnhVr
     nguoiLap: docTen(KEY_LAP),
     nguoiThuThap: docTen(KEY_THU),
     ngay: new Date(),
+    mauTheoNhanh: opts?.mauTheoNhanh,
   });
   return { canvas, label: 'Xuất bản in gia phả (hàng ngang, khổ 120×240)' };
 }

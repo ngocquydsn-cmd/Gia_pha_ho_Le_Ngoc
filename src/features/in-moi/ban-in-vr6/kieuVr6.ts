@@ -16,6 +16,7 @@ import { layoutRowPoster, type RowLayout, type RowLayoutOptions } from '../../..
 import { POSTER_MM, POSTER_ZONES, POSTER_COUPLET_ZONE, POSTER_KHUNG_GEMINI_CAM } from '../../../utils/posterLayout';
 import { chooseRowOptions } from '../../../utils/printExport';
 import { computeDataStats } from '../../../utils/dataRules.mjs';
+import { assignBranches } from '../../../utils/branchColors';
 import { solarToLunar } from '../../../utils/lunar';
 
 /** Màu và nét của kiểu Vr6 (đơn vị mm). Màu chữ theo vai trò giữ như app. */
@@ -139,8 +140,15 @@ const CHI = ['Thân', 'Dậu', 'Tuất', 'Hợi', 'Tý', 'Sửu', 'Dần', 'Mão
 /** Tên năm âm lịch (vd 2026 → Bính Ngọ). */
 export const tenNamAm = (y: number) => `${CAN[y % 10]} ${CHI[y % 12]}`;
 
-export interface ThongTinChuThich { nguoiLap?: string; nguoiThuThap?: string; ngay?: Date }
-export interface DongChuThich { text: string; color: string; swatch?: string; title?: boolean }
+export interface ThongTinChuThich { nguoiLap?: string; nguoiThuThap?: string; ngay?: Date; mauTheoNhanh?: boolean }
+/** Một dòng chú thích; segments = nhiều ô màu + tên trên cùng dòng (chú giải nhánh). */
+export interface DongChuThich {
+  text: string;
+  color: string;
+  swatch?: string;
+  title?: boolean;
+  segments?: { text: string; swatch: string; border: string }[];
+}
 
 /** Nội dung ô chú thích: ngày dương + âm, người lập, số liệu, chú giải màu. */
 export function noiDungChuThich(members: Member[], info: ThongTinChuThich = {}): DongChuThich[] {
@@ -164,6 +172,20 @@ export function noiDungChuThich(members: Member[], info: ThongTinChuThich = {}):
   out.push({ text: `Chữ đỏ: con trai (suất đinh) — ${dinh} người`, color: VR6.textSon, swatch: VR6.textSon });
   out.push({ text: `Chữ đen: con dâu — ${dau} người`, color: VR6.textWife, swatch: VR6.textWife });
   out.push({ text: `Chữ xanh: con gái — ${gai} người`, color: VR6.textDaughter, swatch: VR6.textDaughter });
+  // Chú giải màu nền theo nhánh đời 3 (2 nhánh một dòng cho gọn ô).
+  if (info.mauTheoNhanh !== false) {
+    const branch = assignBranches(members);
+    if (branch.roots.length >= 2) {
+      out.push({ text: `Nền ô theo nhánh Đời ${branch.branchDoi} (vợ nhạt hơn):`, color: c });
+      for (let i = 0; i < branch.roots.length; i += 2) {
+        const segs = branch.roots.slice(i, i + 2).map((r, j) => {
+          const pal = branch.colorOfRoot.get(r.id)!;
+          return { text: `N${i + j + 1} ${r.ho_ten}`, swatch: pal.bg, border: pal.border };
+        });
+        out.push({ text: segs.map((x) => x.text).join('  '), color: '#292524', segments: segs });
+      }
+    }
+  }
   return out;
 }
 

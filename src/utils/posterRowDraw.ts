@@ -6,7 +6,16 @@ import type { Member } from '../types/genealogy';
 import { POSTER_MM } from './posterLayout';
 import { ROW_GAPS, type RowLayout } from './posterRowLayout';
 import { POSTER_FONTS } from './posterFonts';
-import { drawGenLabel, drawPosterTitle, type PosterTextSettings } from './posterDraw';
+import {
+  boxBranchBorder,
+  drawBranchLegendStrip,
+  drawBranchTag,
+  drawGenLabel,
+  drawPosterTitle,
+  printBranchInfo,
+  slotBranchPalette,
+  type PosterTextSettings,
+} from './posterDraw';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Ctx = any;
@@ -43,12 +52,14 @@ export function drawRowPoster(
   }
   ctx.setLineDash([]);
 
-  // Ô: nền trắng ngà đặc, viền đỏ; chồng đỏ, vợ đen, con gái xanh dương.
+  // Ô: nền theo màu nhánh đời 3 (vợ nhạt hơn), viền theo nhánh; tắt màu
+  // thì nền trắng ngà + viền đỏ như cũ. Chữ giữ màu vai trò.
   // Ô cùng hàng cao bằng nhau (layout đã cho h = chiều cao hàng).
+  const branchInfo = printBranchInfo(members, text);
   const byId = new Map(members.map((m) => [m.id, m]));
   for (const box of layout.boxes) {
     ctx.fillStyle = '#fffdf5';
-    ctx.strokeStyle = '#b91c1c';
+    ctx.strokeStyle = boxBranchBorder(branchInfo, box.persons.map((pp) => pp.member), '#b91c1c');
     ctx.lineWidth = box.doi <= 4 ? 0.7 : 0.5;
     ctx.beginPath();
     ctx.rect(box.x, box.y, box.w, box.h);
@@ -78,6 +89,17 @@ export function drawRowPoster(
         acc += h * slotScale;
       });
     }
+    if (branchInfo) {
+      box.persons.forEach((person, i) => {
+        const palette = slotBranchPalette(branchInfo, person.member);
+        if (!palette) return;
+        const top = box.kind === 'block' ? slotTops[i] : box.y;
+        const height = box.kind === 'block' ? slotHeights[i] : box.h;
+        ctx.fillStyle = palette.bg;
+        ctx.fillRect(box.x + 0.4, top + 0.4, box.w - 0.8, height - 0.8);
+        drawBranchTag(ctx, branchInfo, person.member, box.x, top);
+      });
+    }
     if (box.kind === 'block') {
       ctx.strokeStyle = '#b8ab98';
       ctx.lineWidth = 0.4;
@@ -93,9 +115,33 @@ export function drawRowPoster(
     ctx.textBaseline = 'alphabetic';
     // Chữ căn giữa chiều cao ô (ô cùng hàng cao bằng nhau); khối cột dọc
     // chia chiều cao theo nội dung từng người, chữ căn giữa phần của mình.
-    const drawLines = (lines: typeof box.textLines, top: number, slotH: number) => {
+    const drawLines = (
+      lines: typeof box.textLines,
+      top: number,
+      slotH: number,
+      person?: (typeof box.persons)[number],
+    ) => {
       const totalH = lines.reduce((sum, l) => sum + (l.lineHeightMm ?? l.fontMm * 1.25) + l.gapBeforeMm, 0);
       let cursor = top + Math.max(2, (slotH - totalH) / 2);
+      const palette = person ? slotBranchPalette(branchInfo, person.member) : null;
+      if (palette && person?.wives.length) {
+        let y = cursor;
+        let wifeTop: number | null = null;
+        let wifeBottom = 0;
+        for (const line of lines) {
+          y += line.gapBeforeMm;
+          const lh = line.lineHeightMm ?? line.fontMm * 1.25;
+          if (line.kind === 'wife' || (line.kind === 'life' && byId.get(line.memberId)?.vai_tro === 'vo_dau')) {
+            if (wifeTop === null) wifeTop = y - line.gapBeforeMm;
+            wifeBottom = y + lh;
+          }
+          y += lh;
+        }
+        if (wifeTop !== null) {
+          ctx.fillStyle = palette.wifeBg;
+          ctx.fillRect(box.x + 0.4, wifeTop, box.w - 0.8, wifeBottom - wifeTop);
+        }
+      }
       for (const line of lines) {
         cursor += line.gapBeforeMm;
         const person = byId.get(line.memberId);
@@ -112,9 +158,9 @@ export function drawRowPoster(
       }
     };
     if (box.kind === 'block') {
-      personLines.forEach((lines, i) => drawLines(lines, slotTops[i], slotHeights[i]));
+      personLines.forEach((lines, i) => drawLines(lines, slotTops[i], slotHeights[i], box.persons[i]));
     } else {
-      drawLines(box.textLines, box.y, box.h);
+      drawLines(box.textLines, box.y, box.h, box.persons[0]);
     }
     ctx.textAlign = 'left';
   }
@@ -123,6 +169,8 @@ export function drawRowPoster(
   for (const label of layout.labels) drawGenLabel(ctx, label);
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
+
+  drawBranchLegendStrip(ctx, layout.boxes, branchInfo);
 
   // Chân trang trong khung, phía trên viền hoa văn.
   mmFont(600, 5.5, 'Be Vietnam Pro');

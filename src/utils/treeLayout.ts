@@ -227,6 +227,205 @@ export const SPOUSE_GAP = 18;
 export const SIBLING_GAP = 28;
 export const LEVEL_GAP = 76;
 
+/**
+ * Chữ dọc trên cây MÀN HÌNH (họ Lê Ngọc chốt 28/12/2026): tên viết từng từ
+ * một hàng từ trên xuống (LÊ / NGỌC / BIỂN), mỗi người một cột hẹp trong ô
+ * gia đình (chồng trái, vợ phải, tối đa 3 cột rồi xuống hàng trong ô) để cây
+ * gọn chiều ngang. CHỈ cây màn hình truyền 'doc'; bản in/poster/Phả ký không
+ * truyền tham số này nên giữ nguyên bố cục chữ ngang cũ.
+ */
+export type TreeTextMode = 'doc' | 'ngang';
+export const DOC_PERSON_COL_W = 60; // bề rộng 1 cột người (từ dài nhất 6 ký tự vừa ở 11px)
+export const DOC_COL_GAP = 4;
+export const DOC_CARD_PAD_X = 6;
+export const DOC_MAX_COLS = 3;
+export const DOC_NAME_LINE_H = 17; // 1 từ / hàng, 12px đậm leading ~1.4
+export const DOC_LIFE_LINE_H = 13;
+export const DOC_STATUS_LINE_H = 15; // pill giỗ / Chưa xác nhận / huy hiệu
+export const DOC_PERSON_PAD_H = 6;
+export const DOC_EDIT_ROW_H = 40; // nút sửa xuống hàng trong ô hẹp
+export const DOC_WIFE_EDIT_H = 22; // nút Nối/cắt của dòng vợ trong cột
+export const DOC_SIBLING_GAP = 16;
+export const DOC_LEVEL_GAP = 52;
+
+/**
+ * Mật độ cây màn hình chữ dọc (họ Lê Ngọc chốt 28/12/2026: "bản trên máy
+ * cũng gọn như bản in"): 'gon' = ô hẹp/khoảng cách nhỏ sát bản in theo cành
+ * (mặc định trên màn hình), 'thoang' = bố cục chữ dọc trước đó. Chữ ngang
+ * và bản in không dùng tham số này nên giữ nguyên.
+ */
+export type TreeDensity = 'gon' | 'thoang';
+
+export interface DocMetrics {
+  personColW: number;
+  colGap: number;
+  cardPadX: number;
+  headerH: number;
+  bottomPadH: number;
+  nameLineH: number;
+  nameFontPx: number;
+  wifeNameFontPx: number;
+  nameMinFontPx: number;
+  lifeLineH: number;
+  lifeFontPx: number;
+  statusLineH: number;
+  personPadH: number;
+  editRowH: number;
+  wifeEditH: number;
+  siblingGap: number;
+  levelGap: number;
+  avatarPx: number;
+}
+
+export const DOC_METRICS: Record<TreeDensity, DocMetrics> = {
+  thoang: {
+    personColW: DOC_PERSON_COL_W,
+    colGap: DOC_COL_GAP,
+    cardPadX: DOC_CARD_PAD_X,
+    headerH: CARD_HEADER_H,
+    bottomPadH: CARD_BOTTOM_PAD_H,
+    nameLineH: DOC_NAME_LINE_H,
+    nameFontPx: 12,
+    wifeNameFontPx: 11.5,
+    nameMinFontPx: 8.5,
+    lifeLineH: DOC_LIFE_LINE_H,
+    lifeFontPx: 9.5,
+    statusLineH: DOC_STATUS_LINE_H,
+    personPadH: DOC_PERSON_PAD_H,
+    editRowH: DOC_EDIT_ROW_H,
+    wifeEditH: DOC_WIFE_EDIT_H,
+    siblingGap: DOC_SIBLING_GAP,
+    levelGap: DOC_LEVEL_GAP,
+    avatarPx: AVATAR_PRIMARY_PX,
+  },
+  gon: {
+    // Cột 44px: từ 6 ký tự (PHƯỢNG/KHƯƠNG/NGUYỄN…) ở ~10px vẫn vừa,
+    // đồng thời đúng ngưỡng chạm 44px trên điện thoại khi phóng to 100%.
+    personColW: 44,
+    colGap: 2,
+    cardPadX: 3,
+    headerH: 16,
+    bottomPadH: 2,
+    nameLineH: 14,
+    nameFontPx: 11,
+    wifeNameFontPx: 10.5,
+    nameMinFontPx: 7.5,
+    lifeLineH: 11,
+    lifeFontPx: 8.5,
+    statusLineH: 13,
+    personPadH: 2,
+    // Ô hẹp nên nút sửa xuống nhiều hàng hơn: chừa cao để không tràn khung.
+    editRowH: 68,
+    wifeEditH: 38,
+    siblingGap: 8,
+    levelGap: 30,
+    avatarPx: 22,
+  },
+};
+
+export function docMetrics(density: TreeDensity = 'thoang'): DocMetrics {
+  return DOC_METRICS[density];
+}
+
+/** Tách tên thành từng từ để viết dọc; tên 1 từ giữ nguyên 1 hàng. */
+export function nameWords(name: string): string[] {
+  const words = (name || '').trim().split(/\s+/).filter(Boolean);
+  return words.length > 0 ? words : [''];
+}
+
+/** Chiều cao 1 cột người ở chế độ chữ dọc (khớp phần vẽ trong OrgChartCanvas). */
+export function verticalPersonHeight(
+  member: Member,
+  opts: { hasAvatar?: boolean; editableWifeButtons?: boolean; density?: TreeDensity } = {},
+): number {
+  const m = docMetrics(opts.density);
+  return (
+    (opts.hasAvatar ? m.avatarPx + 4 : 0) +
+    nameWords(member.ho_ten).length * m.nameLineH +
+    m.lifeLineH +
+    m.statusLineH +
+    m.personPadH +
+    (opts.editableWifeButtons ? m.wifeEditH : 0)
+  );
+}
+
+export interface VerticalCardSize {
+  width: number;
+  height: number;
+  columns: number;
+  /** Số người (cột) trong ô, kể cả cột "- CHƯA RÕ CHỒNG" giữ chỗ. */
+  personCount: number;
+}
+
+/**
+ * Kích thước ô gia đình chữ dọc: người xếp thành cột trái→phải, tối đa
+ * DOC_MAX_COLS cột một hàng (nhà nhiều vợ / ô gộp nhiều con gái xuống hàng
+ * trong ô thay vì phình chiều ngang). Chiều cao mỗi hàng = cột cao nhất.
+ */
+export function verticalCardSize(
+  primary: Member,
+  wives: Member[],
+  editableMode: boolean,
+  avatarIds?: Set<string>,
+  mergedDaughters?: Member[],
+  density: TreeDensity = 'thoang',
+): VerticalCardSize {
+  const mt = docMetrics(density);
+  const standalone = isStandaloneDaughterInLaw(primary);
+  // Cột giữ chỗ "- CHƯA RÕ CHỒNG" cao bằng tên 3 từ, không ảnh/năm.
+  const placeholderH =
+    3 * mt.nameLineH + mt.lifeLineH + mt.statusLineH + mt.personPadH;
+  const heights: number[] = standalone
+    ? [
+        placeholderH,
+        verticalPersonHeight(primary, {
+          hasAvatar: Boolean(avatarIds?.has(primary.id)),
+          editableWifeButtons: editableMode,
+          density,
+        }),
+        ...wives.map((w) =>
+          verticalPersonHeight(w, {
+            hasAvatar: Boolean(avatarIds?.has(w.id)),
+            editableWifeButtons: editableMode,
+            density,
+          }),
+        ),
+      ]
+    : mergedDaughters?.length
+      ? [primary, ...mergedDaughters].map((m) =>
+          verticalPersonHeight(m, { hasAvatar: Boolean(avatarIds?.has(m.id)), density }),
+        )
+      : [
+          verticalPersonHeight(primary, {
+            hasAvatar: Boolean(avatarIds?.has(primary.id)),
+            density,
+          }),
+          ...wives.map((w) =>
+            verticalPersonHeight(w, {
+              hasAvatar: Boolean(avatarIds?.has(w.id)),
+              editableWifeButtons: editableMode,
+              density,
+            }),
+          ),
+        ];
+  const columns = Math.min(DOC_MAX_COLS, Math.max(1, heights.length));
+  let rowsH = 0;
+  for (let i = 0; i < heights.length; i += columns) {
+    rowsH += Math.max(...heights.slice(i, i + columns));
+    if (i + columns < heights.length) rowsH += mt.colGap;
+  }
+  return {
+    width: mt.cardPadX * 2 + columns * mt.personColW + (columns - 1) * mt.colGap,
+    height:
+      mt.headerH +
+      rowsH +
+      (editableMode ? mt.editRowH : 0) +
+      mt.bottomPadH,
+    columns,
+    personCount: heights.length,
+  };
+}
+
 export interface PositionedCard {
   member: Member;
   x: number; // Top-left X
@@ -305,7 +504,17 @@ export function buildOrgTreeLayout(
   onlyDoi?: number | null,
   /** Lệnh 047: số con gái liên tiếp tối đa trong 1 ô (bản in 3; phả đồ online Infinity). */
   toiDaConGaiMotO = 3,
+  /** Chữ dọc/ngang — CHỈ cây màn hình truyền 'doc'; mặc định 'ngang' để bản
+   * in/poster/Phả ký giữ nguyên bố cục cũ. */
+  textMode: TreeTextMode = 'ngang',
+  /** Mật độ chữ dọc màn hình: 'gon' như bản in / 'thoang' như cũ.
+   * Mặc định 'thoang' để mọi nơi không truyền (bản in, test cũ) không đổi;
+   * cây màn hình tự truyền 'gon' làm mặc định của nó. */
+  density: TreeDensity = 'thoang',
 ): OrgTreeLayoutResult {
+  const mt = docMetrics(density);
+  const siblingGap = textMode === 'doc' ? mt.siblingGap : SIBLING_GAP;
+  const levelGap = textMode === 'doc' ? mt.levelGap : LEVEL_GAP;
   if (members.length === 0) {
     return {
       cards: [],
@@ -463,7 +672,15 @@ export function buildOrgTreeLayout(
     // Family card: wives render INSIDE the husband's card (stacked below),
     // so the family unit is just one card wide.
     const isFounder = hasThuyTo ? primary.doi === 0 : primary.doi === 1;
-    const cardWidth = isFounder ? CARD_WIDTH * ROOT_SCALE : CARD_WIDTH;
+    const docSize =
+      textMode === 'doc'
+        ? verticalCardSize(primary, wives, editableMode, avatarIds, mergedDaughters, density)
+        : null;
+    const cardWidth = docSize
+      ? docSize.width * (isFounder ? ROOT_SCALE : 1)
+      : isFounder
+        ? CARD_WIDTH * ROOT_SCALE
+        : CARD_WIDTH;
     // Huy hiệu ký hiệu trên dòng tên chồng chiếm chỗ (~3 ký tự/huy hiệu, đã tính
     // dư để tên không bị cắt "...") nên trừ vào chiều rộng tên khi tính chiều
     // cao ô, tránh tên tràn khung.
@@ -479,11 +696,13 @@ export function buildOrgTreeLayout(
       iconChars,
       primary.trang_thai === 'da_mat' && primary.ngay_gio_am ? 9 : 0,
     );
-    const cardHeight = isFounder
-      ? (familyCardHeight(primary, wives, editableMode, badgeChars, avatarIds) + ROOT_DRAGON_H) * ROOT_SCALE
-      : mergedDaughters?.length
-        ? mergedDaughtersCardHeight(editableMode, avatarIds, [primary, ...mergedDaughters])
-        : familyCardHeight(primary, wives, editableMode, badgeChars, avatarIds);
+    const cardHeight = docSize
+      ? (docSize.height + (isFounder ? ROOT_DRAGON_H : 0)) * (isFounder ? ROOT_SCALE : 1)
+      : isFounder
+        ? (familyCardHeight(primary, wives, editableMode, badgeChars, avatarIds) + ROOT_DRAGON_H) * ROOT_SCALE
+        : mergedDaughters?.length
+          ? mergedDaughtersCardHeight(editableMode, avatarIds, [primary, ...mergedDaughters])
+          : familyCardHeight(primary, wives, editableMode, badgeChars, avatarIds);
     const selfLeft = -cardWidth / 2;
     const selfRight = cardWidth / 2;
 
@@ -516,7 +735,7 @@ export function buildOrgTreeLayout(
       let requiredShift = 0;
       const overlapLevels = Math.min(mergedRight.length, child.leftContour.length);
       for (let d = 0; d < overlapLevels; d++) {
-        const minShiftAtLevel = mergedRight[d] + SIBLING_GAP - child.leftContour[d];
+        const minShiftAtLevel = mergedRight[d] + siblingGap - child.leftContour[d];
         if (minShiftAtLevel > requiredShift) {
           requiredShift = minShiftAtLevel;
         }
@@ -605,7 +824,7 @@ export function buildOrgTreeLayout(
   let accY = 0;
   for (let d = 0; d <= maxDepth; d++) {
     levelY[d] = accY;
-    accY += (levelMaxHeight.get(d) ?? CARD_HEIGHT) + LEVEL_GAP;
+    accY += (levelMaxHeight.get(d) ?? CARD_HEIGHT) + levelGap;
   }
 
   // Position multiple roots side-by-side if more than one root exists
@@ -618,7 +837,7 @@ export function buildOrgTreeLayout(
       let shift = 0;
       const levels = Math.min(accRight.length, rt.leftContour.length);
       for (let d = 0; d < levels; d++) {
-        shift = Math.max(shift, accRight[d] + SIBLING_GAP * 2 - rt.leftContour[d]);
+        shift = Math.max(shift, accRight[d] + siblingGap * 2 - rt.leftContour[d]);
       }
       rootOffsets.push(shift);
       for (let d = 0; d < rt.rightContour.length; d++) {
@@ -744,9 +963,11 @@ export function buildOrgTreeLayout(
     maxY = 600;
   }
 
-  // Normalize so minX >= 60, minY >= 60 for clean padding
-  const shiftX = 60 - minX;
-  const shiftY = 60 - minY;
+  // Normalize so minX/minY >= pad cho sạch mép; mật độ gọn chừa mép nhỏ
+  // như bản in (24) thay vì 60.
+  const boundsPad = textMode === 'doc' && density === 'gon' ? 24 : 60;
+  const shiftX = boundsPad - minX;
+  const shiftY = boundsPad - minY;
   for (const c of cards) {
     c.x += shiftX;
     c.y += shiftY;
@@ -758,8 +979,8 @@ export function buildOrgTreeLayout(
     line.y2 += shiftY;
   }
 
-  const width = maxX - minX + 120;
-  const height = maxY - minY + 120;
+  const width = maxX - minX + boundsPad * 2;
+  const height = maxY - minY + boundsPad * 2;
 
   return {
     cards,
