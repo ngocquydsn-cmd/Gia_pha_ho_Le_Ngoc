@@ -38,10 +38,26 @@ import {
   ROOT_DRAGON_H,
   ROOT_SCALE,
   wifeRowHeight,
+  docMetrics,
+  nameWords,
+  TreeDensity,
+  TreeTextMode,
+  verticalCardSize,
 } from '../../utils/treeLayout';
 import { duongToIds, duongToLines, DuongToLine } from '../../utils/duongTo';
 import { roleColors } from '../../utils/roleColors';
+import {
+  assignBranches,
+  branchBgOf,
+  branchColorOf,
+  branchIndexOf,
+  docMauTheoNhanh,
+  luuMauTheoNhanh,
+  NEUTRAL_BRANCH,
+  type BranchInfo,
+} from '../../utils/branchColors';
 import { duongNoiChoCay } from '../../features/xem-cay/duongNoi';
+import { laDienThoai, scaleMoCayDienThoai, scaleVuaManHinh } from '../../utils/mobileTreeView';
 import { useMoNhanhChoDuongNoi } from '../../features/xem-cay/useDuongNoiTrenCay';
 import { CON_GAI_MOT_O_ONLINE } from '../../features/xem-cay/xemCay';
 
@@ -117,6 +133,59 @@ export const OrgChartCanvas: React.FC<OrgChartCanvasProps> = ({
   // Thao tác mở/thu vừa bấm (highlight nút) + cờ căn lại khung nhìn sau khi
   // layout mới tính xong (tránh căn theo layout cũ trong closure).
   const [displayMode, setDisplayMode] = useState<TreeDisplayMode>('default');
+  const pendingCenterRef = useRef(false);
+  // Chữ dọc/ngang trên cây màn hình (họ Lê Ngọc chốt 28/12/2026): mặc định
+  // Chữ dọc cho gọn, nhớ lựa chọn trên máy này. Bản in không đổi.
+  const [textMode, setTextMode] = useState<TreeTextMode>(() => {
+    try {
+      return localStorage.getItem('gia_pha_tree_text_mode') === 'ngang' ? 'ngang' : 'doc';
+    } catch {
+      return 'doc';
+    }
+  });
+  // Màu theo nhánh đời 3 (28/12/2026): mặc định BẬT, nhớ trên máy, dùng
+  // chung với bản in (hộp In ấn đọc cùng khóa). Tắt thì về màu cũ.
+  const [branchColor, setBranchColor] = useState<boolean>(() => docMauTheoNhanh());
+  const changeBranchColor = useCallback((on: boolean) => {
+    setBranchColor(on);
+    luuMauTheoNhanh(on);
+  }, []);
+  // Điện thoại: chú giải màu nhánh mặc định thu gọn cho đỡ che cây.
+  const [showBranchLegend, setShowBranchLegend] = useState(() => typeof window === 'undefined' || window.innerWidth >= 640);
+  const branchInfo = useMemo(() => assignBranches(members), [members]);
+  const changeTextMode = useCallback((mode: TreeTextMode) => {
+    setTextMode(mode);
+    try {
+      localStorage.setItem('gia_pha_tree_text_mode', mode);
+    } catch {
+      /* máy không cho lưu thì thôi, vẫn đổi trong phiên này */
+    }
+    pendingCenterRef.current = true;
+  }, []);
+  // Mật độ chữ dọc (28/12/2026): mặc định "Gọn như bản in" — ô hẹp, khoảng
+  // cách nhỏ sát bản in theo cành; "Thoáng" là bố cục chữ dọc trước đó.
+  // Chỉ áp dụng khi chữ dọc; chữ ngang và bản in giữ nguyên.
+  const [density, setDensity] = useState<TreeDensity>(() => {
+    try {
+      return localStorage.getItem('gia_pha_tree_density') === 'thoang' ? 'thoang' : 'gon';
+    } catch {
+      return 'gon';
+    }
+  });
+  const changeDensity = useCallback(
+    (mode: TreeDensity) => {
+      setDensity(mode);
+      try {
+        localStorage.setItem('gia_pha_tree_density', mode);
+      } catch {
+        /* máy không cho lưu thì thôi, vẫn đổi trong phiên này */
+      }
+      // Chọn mật độ là ý muốn xem chữ dọc: đang chữ ngang thì chuyển luôn.
+      if (textMode !== 'doc') changeTextMode('doc');
+      pendingCenterRef.current = true;
+    },
+    [textMode, changeTextMode],
+  );
   // Chỉ hiển thị một đời (null = xem cây bình thường).
   const [singleDoi, setSingleDoi] = useState<number | null>(null);
   // Đọc singleDoi trong effect focusRequest qua ref (lệnh 020): không để
@@ -133,7 +202,6 @@ export const OrgChartCanvas: React.FC<OrgChartCanvasProps> = ({
     () => Object.fromEntries(generations.map((d) => [d, members.filter((m) => m.doi === d).length])),
     [generations, members],
   );
-  const pendingCenterRef = useRef(false);
 
   // Re-initialize default collapse if focusedRootId changes
   useEffect(() => {
@@ -162,8 +230,10 @@ export const OrgChartCanvas: React.FC<OrgChartCanvasProps> = ({
         avatarIds,
         singleDoi,
         CON_GAI_MOT_O_ONLINE,
+        textMode,
+        density,
       ),
-    [members, collapsedIds, focusedRootId, editableMode, avatarIds, singleDoi]
+    [members, collapsedIds, focusedRootId, editableMode, avatarIds, singleDoi, textMode, density]
   );
 
   const [transform, setTransform] = useState({ x: 40, y: 30, scale: 1 });
@@ -187,7 +257,7 @@ export const OrgChartCanvas: React.FC<OrgChartCanvasProps> = ({
   const savedScale = (vw: number): number | null => {
     try {
       const v = Number(localStorage.getItem(`gia_pha_tree_scale_${scaleClass(vw)}`));
-      return v >= 0.16 && v <= 2.2 ? v : null;
+      return v >= 0.03 && v <= 2.2 ? v : null;
     } catch { return null; }
   };
   const [viewportSize, setViewportSize] = useState({ width: 1200, height: 800 });
@@ -250,7 +320,11 @@ export const OrgChartCanvas: React.FC<OrgChartCanvasProps> = ({
 
       // Center horizontally on the root card (first card) at comfortable top offset
       const rootCard = customLayout.cards[0];
-      const targetScale = savedScale(vw) ?? (vw < 640 ? 0.9 : 1.0);
+      // Điện thoại: mở vừa chiều ngang nhất có thể mà vẫn đọc được gốc,
+      // không phóng 90% rồi bắt kéo ngang dài (phản hồi 31/12/2026).
+      const targetScale = laDienThoai(vw)
+        ? scaleMoCayDienThoai(vw, customLayout.bounds.width)
+        : savedScale(vw) ?? 1.0;
       const rootCenterX = rootCard.x + rootCard.width / 2;
       const nextX = vw / 2 - rootCenterX * targetScale;
       const nextY = 76; // below the 64px heritage header strip
@@ -270,7 +344,7 @@ export const OrgChartCanvas: React.FC<OrgChartCanvasProps> = ({
         const el = containerRef.current;
         const vw = el?.clientWidth || viewportSize.width;
         const fitScale = (vw - 48) / Math.max(layout.bounds.width, 400);
-        const readableScale = vw < 640 ? 0.9 : 1.0;
+        const readableScale = vw < 640 ? 0.55 : 1.0;
         const scale = Math.min(readableScale, Math.max(fitScale, readableScale));
         setTransform({
           x: layout.bounds.width * scale <= vw - 48 ? (vw - layout.bounds.width * scale) / 2 : 24,
@@ -304,9 +378,7 @@ export const OrgChartCanvas: React.FC<OrgChartCanvasProps> = ({
     if (!el || layout.cards.length === 0) return;
     const vw = el.clientWidth || 1000;
     const vh = el.clientHeight || 700;
-    const scaleX = (vw - 48) / Math.max(layout.bounds.width, 400);
-    const scaleY = (vh - 48) / Math.max(layout.bounds.height, 300);
-    const nextScale = Math.min(1.1, Math.max(0.18, Math.min(scaleX, scaleY)));
+    const nextScale = scaleVuaManHinh(vw, vh, layout.bounds.width, layout.bounds.height);
     const nextX = (vw - layout.bounds.width * nextScale) / 2;
     const nextY = Math.max(20, (vh - layout.bounds.height * nextScale) / 2);
     setTransform({ x: nextX, y: nextY, scale: nextScale });
@@ -382,7 +454,7 @@ export const OrgChartCanvas: React.FC<OrgChartCanvasProps> = ({
 
       setTransform((prev) => {
         const factor = e.deltaY < 0 ? 1.11 : 0.9;
-        const nextScale = Math.min(2.2, Math.max(0.16, prev.scale * factor));
+        const nextScale = Math.min(2.2, Math.max(0.03, prev.scale * factor));
         const worldX = (mouseX - prev.x) / prev.scale;
         const worldY = (mouseY - prev.y) / prev.scale;
         return {
@@ -484,7 +556,7 @@ export const OrgChartCanvas: React.FC<OrgChartCanvasProps> = ({
       const midX = (t1.clientX + t2.clientX) / 2 - rect.left;
       const midY = (t1.clientY + t2.clientY) / 2 - rect.top;
       const ratio = dist / pinchStateRef.current.initialDist;
-      const nextScale = Math.min(2.2, Math.max(0.16, pinchStateRef.current.initialScale * ratio));
+      const nextScale = Math.min(2.2, Math.max(0.03, pinchStateRef.current.initialScale * ratio));
       setTransform({
         scale: nextScale,
         x: midX - pinchStateRef.current.midWorldX * nextScale,
@@ -593,6 +665,12 @@ export const OrgChartCanvas: React.FC<OrgChartCanvasProps> = ({
       generationCounts,
       singleDoi,
       activeMode: displayMode,
+      textMode,
+      onTextModeChange: changeTextMode,
+      density,
+      onDensityChange: changeDensity,
+      branchColor,
+      onBranchColorChange: changeBranchColor,
     });
     return () => onRegisterTreeControls(null);
   }, [
@@ -605,6 +683,12 @@ export const OrgChartCanvas: React.FC<OrgChartCanvasProps> = ({
     generationCounts,
     singleDoi,
     displayMode,
+    textMode,
+    changeTextMode,
+    density,
+    changeDensity,
+    branchColor,
+    changeBranchColor,
   ]);
 
   // Viewport culling virtualization for 380–2.000+ cards
@@ -663,7 +747,7 @@ export const OrgChartCanvas: React.FC<OrgChartCanvasProps> = ({
     const cx = (el?.clientWidth || viewportSize.width) / 2;
     const cy = (el?.clientHeight || viewportSize.height) / 2;
     setTransform((prev) => {
-      const nextScale = Math.min(2.2, Math.max(0.16, prev.scale * factor));
+      const nextScale = Math.min(2.2, Math.max(0.03, prev.scale * factor));
       const worldX = (cx - prev.x) / prev.scale;
       const worldY = (cy - prev.y) / prev.scale;
       return {
@@ -682,7 +766,7 @@ export const OrgChartCanvas: React.FC<OrgChartCanvasProps> = ({
     const mouseX = clientX - rect.left;
     const mouseY = clientY - rect.top;
     setTransform((prev) => {
-      const nextScale = Math.min(2.2, Math.max(0.16, prev.scale * factor));
+      const nextScale = Math.min(2.2, Math.max(0.03, prev.scale * factor));
       const worldX = (mouseX - prev.x) / prev.scale;
       const worldY = (mouseY - prev.y) / prev.scale;
       return {
@@ -771,8 +855,59 @@ export const OrgChartCanvas: React.FC<OrgChartCanvasProps> = ({
               generationCounts,
               singleDoi,
               activeMode: displayMode,
+              textMode,
+              onTextModeChange: changeTextMode,
+              density,
+              onDensityChange: changeDensity,
+              branchColor,
+              onBranchColorChange: changeBranchColor,
             }}
           />
+        </div>
+      )}
+
+      {/* Chú giải màu theo nhánh: tên người đầu nhánh đời 3 + ô màu.
+          Thu gọn được bằng nút tiêu đề; tắt Màu theo nhánh thì ẩn hẳn. */}
+      {branchColor && branchInfo.roots.length >= 2 && (
+        <div
+          data-no-pan="true"
+          className={`absolute left-3 z-10 max-w-[78vw] sm:max-w-xs bg-white/92 backdrop-blur-sm border border-amber-900/15 rounded-xl shadow-sm ${
+            layout.unlinkedMembers.length > 0 ? 'bottom-14' : 'bottom-3'
+          }`}
+        >
+          <button
+            type="button"
+            aria-expanded={showBranchLegend}
+            onClick={() => setShowBranchLegend((v) => !v)}
+            className="w-full min-h-11 flex items-center justify-between gap-2 px-2.5 py-1.5 text-xs font-bold text-red-900 cursor-pointer"
+            title="Chú giải màu theo nhánh"
+          >
+            <span>Màu nhánh Đời {branchInfo.branchDoi}</span>
+            <span aria-hidden="true">{showBranchLegend ? '▾' : '▸'}</span>
+          </button>
+          {showBranchLegend && (
+            <ul className="px-2.5 pb-2 grid grid-cols-1 min-[420px]:grid-cols-2 gap-x-3 gap-y-1 text-[11px] text-stone-800">
+              {branchInfo.roots.map((r, ri) => {
+                const c = branchInfo.colorOfRoot.get(r.id)!;
+                return (
+                  <li key={r.id} className="flex items-center gap-1.5 min-w-0" title={`Nhánh ${r.ho_ten}`}>
+                    <span
+                      className="w-3.5 h-3.5 rounded-sm shrink-0 border-2"
+                      style={{ backgroundColor: c.bg, borderColor: c.border }}
+                    />
+                    <span className="truncate-vn">N{ri + 1} {r.ho_ten}</span>
+                  </li>
+                );
+              })}
+              <li className="flex items-center gap-1.5 min-w-0" title="Thủy tổ, Cụ Tổ và các đời trên nhánh">
+                <span
+                  className="w-3.5 h-3.5 rounded-sm shrink-0 border-2"
+                  style={{ backgroundColor: NEUTRAL_BRANCH.bg, borderColor: NEUTRAL_BRANCH.border }}
+                />
+                <span className="truncate-vn">Đời trên / chưa nối</span>
+              </li>
+            </ul>
+          )}
         </div>
       )}
 
@@ -862,9 +997,26 @@ export const OrgChartCanvas: React.FC<OrgChartCanvasProps> = ({
           type="button"
           onClick={fitEntireTree}
           className="zoom-btn rounded-lg hover:bg-stone-100 text-stone-700 cursor-pointer flex items-center justify-center"
-          title="Thu vừa toàn khung hình"
+          title="Vừa màn hình"
+          aria-label="Vừa màn hình"
         >
           <Maximize2 className="w-6 h-6" />
+        </button>
+        <button
+          type="button"
+          onClick={fitEntireTree}
+          className="min-h-11 px-2 rounded-lg hover:bg-stone-100 text-stone-700 text-xs font-bold cursor-pointer sm:hidden"
+          aria-label="Vừa màn hình"
+        >
+          Vừa màn hình
+        </button>
+        <button
+          type="button"
+          onClick={expandAllGenerations}
+          className="min-h-11 px-2 rounded-lg hover:bg-stone-100 text-stone-700 text-xs font-bold cursor-pointer sm:hidden"
+          aria-label="Mở hết các đời"
+        >
+          Mở hết
         </button>
       </div>
 
@@ -978,6 +1130,9 @@ export const OrgChartCanvas: React.FC<OrgChartCanvasProps> = ({
             <OrgMemberCard
               key={card.member.id}
               card={card}
+              textMode={textMode}
+              density={density}
+              branchInfo={branchColor ? branchInfo : null}
               fontEpoch={fontEpoch}
               isSelected={
                 selectedMemberId === card.member.id ||
@@ -1074,6 +1229,12 @@ function XacNhanBadge({ member }: { member: Member }) {
 
 interface OrgMemberCardProps {
   card: PositionedCard;
+  /** Chữ dọc/ngang trên cây màn hình (mặc định ngang như cũ). */
+  textMode?: TreeTextMode;
+  /** Mật độ chữ dọc: gọn như bản in / thoáng như cũ. */
+  density?: TreeDensity;
+  /** Màu theo nhánh; null = tắt, giữ màu cũ. */
+  branchInfo?: BranchInfo | null;
   /** Lệnh 023: đổi khi phông tải xong để đo lại cỡ chữ tên. */
   fontEpoch?: number;
   isSelected: boolean;
@@ -1110,6 +1271,9 @@ interface OrgMemberCardProps {
 const OrgMemberCard: React.FC<OrgMemberCardProps> = React.memo(
   ({
     card,
+    textMode = 'ngang',
+    density = 'thoang',
+    branchInfo = null,
     isSelected,
     isHighlighted,
     isDimmed,
@@ -1138,6 +1302,8 @@ const OrgMemberCard: React.FC<OrgMemberCardProps> = React.memo(
     onQuickFixDoi,
   }) => {
     const { member } = card;
+    const gon = textMode === 'doc' && density === 'gon';
+    const mt = docMetrics(density);
     // Con dâu chưa rõ chồng: vẫn ô gia đình kiểu con trai — khung/thanh đỏ,
     // dòng trên đỏ "- CHƯA RÕ CHỒNG" (không phải người thật, không bấm được),
     // con dâu chữ đen ở dưới như dòng vợ.
@@ -1168,6 +1334,14 @@ const OrgMemberCard: React.FC<OrgMemberCardProps> = React.memo(
                 : `Vợ${member.thu_tu > 1 ? `${member.thu_tu}` : '/Dâu'}`
             : 'Con gái',
     };
+
+    // Màu theo nhánh: nền + viền + thanh tiêu đề theo nhánh đời 3 của
+    // người chính trong ô; Thủy tổ/Cụ Tổ (ô lớn) giữ màu trang trọng cũ.
+    // Người trung tính (đời trên/chưa nối) dùng tông ấm riêng.
+    const branchPalette =
+      branchInfo && !card.isFounder && member.doi !== 0
+        ? branchColorOf(branchInfo, member) ?? NEUTRAL_BRANCH
+        : null;
 
     const canReceiveConnection =
       editableMode &&
@@ -1208,12 +1382,15 @@ const OrgMemberCard: React.FC<OrgMemberCardProps> = React.memo(
         style={{
           left: card.x,
           top: card.y,
-          width: CARD_WIDTH,
+          width: card.width / (card.isFounder ? ROOT_SCALE : 1),
           // Cụ Tổ card is laid out at 2x (visual) size but drawn at 1x and scaled
           // with CSS, so all inner text/paddings stay proportional and crisp.
           height: card.isFounder ? card.height / ROOT_SCALE : card.height,
           transform: card.isFounder ? `scale(${ROOT_SCALE})` : undefined,
           transformOrigin: 'top left',
+          ...(branchPalette
+            ? { backgroundColor: branchPalette.bg, borderColor: branchPalette.border }
+            : {}),
         }}
         tabIndex={editableMode ? -1 : 0}
         onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClickCard(member); } }}
@@ -1249,9 +1426,9 @@ const OrgMemberCard: React.FC<OrgMemberCardProps> = React.memo(
             onCompleteConnectToTarget?.(member);
           }
         }}
-        className={`org-card group absolute rounded-xl border-2 shadow-sm flex flex-col justify-between cursor-pointer ${!editableMode && !connectingSource ? 'org-card-zoom' : ''} ${
-          roleTheme.border
-        } ${roleTheme.bg} ${isDimmed && !onDuongTo ? 'opacity-25' : 'opacity-100'} ${onDuongTo ? 'org-card-duong-to' : ''} ${
+        className={`org-card group absolute ${gon ? 'rounded-md border' : 'rounded-xl border-2'} shadow-sm flex flex-col justify-between cursor-pointer ${!editableMode && !connectingSource ? 'org-card-zoom' : ''} ${
+          branchPalette ? '' : roleTheme.border
+        } ${branchPalette ? '' : roleTheme.bg} ${isDimmed && !onDuongTo ? 'opacity-25' : 'opacity-100'} ${onDuongTo ? 'org-card-duong-to' : ''} ${
           isSelected
             ? 'ring-4 ring-amber-400 shadow-lg z-10'
             : isHighlighted
@@ -1281,21 +1458,56 @@ const OrgMemberCard: React.FC<OrgMemberCardProps> = React.memo(
 
         {/* Card Header Bar */}
         <div
-          className={`flex items-center justify-between px-2 py-1 ${card.isFounder ? '' : 'rounded-t-[10px]'} text-[10px] font-semibold ${roleTheme.topBar}`}
+          className={`flex items-center justify-between shrink-0 ${gon ? 'px-1 text-[8.5px]' : 'px-2 text-[10px]'} ${card.isFounder ? '' : gon ? 'rounded-t-[5px]' : 'rounded-t-[10px]'} font-semibold ${branchPalette ? '' : roleTheme.topBar}`}
+          style={{
+            ...(textMode === 'doc' ? { height: mt.headerH } : { paddingTop: 4, paddingBottom: 4 }),
+            ...(branchPalette
+              ? { backgroundColor: branchPalette.border, color: branchPalette.onBorder }
+              : {}),
+          }}
+          title={
+            branchInfo && branchInfo.rootOf.get(member.id)
+              ? `Nhánh ${branchInfo.rootOf.get(member.id)!.ho_ten}`
+              : undefined
+          }
         >
-          <span className="truncate-vn">
-            {member.doi === 0 ? 'THỦY TỔ' : `${doiLabel(member.doi)} • ${
-            card.isFounder
-              ? 'CỤ TỔ'
-              : standaloneDaughterInLaw
-                ? 'Con dâu'
-                : member.vai_tro === 'vo_dau'
-                  ? roleTheme.roleTag
-                  : card.mergedDaughters?.length
-                    ? `Thứ ${member.thu_tu}–${card.mergedDaughters[card.mergedDaughters.length - 1].thu_tu}`
-                    : `Thứ ${member.thu_tu}`}`}
+          <span
+            className="truncate-vn"
+            title={`${member.doi === 0 ? 'Thủy tổ' : doiLabel(member.doi)} • ${roleTheme.roleTag} • Thứ ${member.thu_tu}`}
+          >
+            {textMode === 'doc'
+              ? member.doi === 0
+                ? 'THỦY TỔ'
+                : card.isFounder || (member.doi === 1 && member.vai_tro === 'xuat_dinh')
+                  ? 'CỤ TỔ'
+                  : standaloneDaughterInLaw
+                    ? `Đ${member.doi}·Dâu`
+                    : card.mergedDaughters?.length
+                      ? `Đ${member.doi}·T${member.thu_tu}–${card.mergedDaughters[card.mergedDaughters.length - 1].thu_tu}`
+                      : `Đ${member.doi}·T${member.thu_tu}`
+              : member.doi === 0
+                ? 'THỦY TỔ'
+                : `${doiLabel(member.doi)} • ${
+                    card.isFounder
+                      ? 'CỤ TỔ'
+                      : standaloneDaughterInLaw
+                        ? 'Con dâu'
+                        : member.vai_tro === 'vo_dau'
+                          ? roleTheme.roleTag
+                          : card.mergedDaughters?.length
+                            ? `Thứ ${member.thu_tu}–${card.mergedDaughters[card.mergedDaughters.length - 1].thu_tu}`
+                            : `Thứ ${member.thu_tu}`
+                  }`}
           </span>
           <div className="flex items-center gap-1 shrink-0">
+            {branchInfo && branchIndexOf(branchInfo, member) > 0 && (
+              <span
+                className={`${gon ? 'px-0.5' : 'px-1'} rounded bg-white/25 font-bold`}
+                title={`Nhánh N${branchIndexOf(branchInfo, member)} — ${branchInfo.rootOf.get(member.id)!.ho_ten}`}
+              >
+                N{branchIndexOf(branchInfo, member)}
+              </span>
+            )}
             {/* Ngày giỗ KHÔNG hiện trên thanh tiêu đề nữa — chuẩn hóa như dòng vợ
                 (anh dặn 11/12): pill "Giỗ X" ở bên phải dòng tên, cùng một kiểu
                 cho chồng, con gái và vợ. */}
@@ -1316,6 +1528,29 @@ const OrgMemberCard: React.FC<OrgMemberCardProps> = React.memo(
           </div>
         </div>
 
+        {textMode === 'doc' ? (
+          <VerticalCardBody
+            card={card}
+            density={density}
+            standaloneDaughterInLaw={standaloneDaughterInLaw}
+            displayWives={displayWives}
+            primaryNameClass={roleTheme.nameText}
+            branchInfo={branchInfo}
+            avatarUrls={avatarUrls}
+            eldestSonIds={eldestSonIds}
+            directGrandsonIds={directGrandsonIds}
+            selectedMemberId={selectedMemberId}
+            highlightedMemberId={highlightedMemberId}
+            pendingTargetIds={pendingTargetIds}
+            warningMemberIds={warningMemberIds}
+            editableMode={editableMode}
+            connectingSource={connectingSource}
+            onClickCard={onClickCard}
+            onStartConnect={onStartConnect}
+            onCutMemberLink={onCutMemberLink}
+          />
+        ) : (
+        <>
         {/* Family rows: husband (red) on top, wives (black) below in thu_tu order.
             Compact name-only rows when the card is crowded in edit mode (3-wife family). */}
         <div className="px-2 py-1 flex-1 flex flex-col justify-center min-h-0">
@@ -1419,6 +1654,11 @@ const OrgMemberCard: React.FC<OrgMemberCardProps> = React.memo(
                 className={`border-t border-sky-300/70 rounded px-1 py-0.5 cursor-pointer flex items-center gap-1.5 overflow-hidden ${
                   selectedMemberId === d.id ? 'bg-amber-100/80' : ''
                 } ${highlightedMemberId === d.id ? 'bg-amber-200/70' : ''}`}
+                style={
+                  branchInfo && selectedMemberId !== d.id && highlightedMemberId !== d.id
+                    ? { backgroundColor: branchBgOf(branchInfo, d) ?? NEUTRAL_BRANCH.bg }
+                    : undefined
+                }
               >
                 {avatarUrls?.get(d.id) && (
                   <img src={avatarUrls.get(d.id)} alt="" draggable={false} loading="lazy"
@@ -1465,6 +1705,9 @@ const OrgMemberCard: React.FC<OrgMemberCardProps> = React.memo(
                 }}
                 style={{
                   height: wifeRowHeight(wife, compactWife, Boolean(avatarUrls?.get(wife.id))),
+                  ...(branchInfo && !wifeSelected && !wifeHighlighted
+                    ? { backgroundColor: branchBgOf(branchInfo, wife) ?? NEUTRAL_BRANCH.wifeBg }
+                    : {}),
                 }}
                 className={`border-t border-stone-300/70 rounded px-1 py-0.5 cursor-pointer flex items-center gap-1.5 overflow-hidden ${
                   wifeSelected ? 'bg-amber-100/80' : ''
@@ -1598,6 +1841,8 @@ const OrgMemberCard: React.FC<OrgMemberCardProps> = React.memo(
             );
           })}
         </div>
+        </>
+        )}
 
         {/* Hover Quick Subtree Focus Button (Normal Mode) */}
         {!editableMode && card.childrenCount > 0 && (
@@ -1620,7 +1865,7 @@ const OrgMemberCard: React.FC<OrgMemberCardProps> = React.memo(
           <div
             data-no-pan="true"
             onClick={(e) => e.stopPropagation()}
-            className="flex items-center justify-between gap-0.5 px-1.5 pb-1 text-[10px]"
+            className="flex flex-wrap items-center justify-between gap-0.5 px-1.5 pb-1 text-[10px]"
           >
             <div className="flex items-center gap-0.5">
               {(member.id_bo || member.id_chong) && (
@@ -1693,7 +1938,7 @@ const OrgMemberCard: React.FC<OrgMemberCardProps> = React.memo(
             type="button"
             data-no-pan="true"
             onClick={(e) => onToggleCollapse(member.id, e)}
-            className={`absolute left-1/2 -translate-x-1/2 -bottom-3.5 z-10 px-2 py-0.5 rounded-full text-[10px] font-bold shadow border transition cursor-pointer whitespace-nowrap ${
+            className={`absolute left-1/2 -translate-x-1/2 z-10 rounded-full font-bold shadow border transition cursor-pointer whitespace-nowrap ${gon ? '-bottom-2.5 px-1.5 py-0 text-[9px] leading-[16px]' : '-bottom-3.5 px-2 py-0.5 text-[10px]'} ${
               card.isCollapsed
                 ? 'bg-red-700 hover:bg-red-800 text-white border-amber-200'
                 : 'bg-white hover:bg-stone-100 text-red-900 border-red-300'
@@ -1711,3 +1956,290 @@ const OrgMemberCard: React.FC<OrgMemberCardProps> = React.memo(
     );
   }
 );
+
+/** Năm gọn cho cột dọc: "1986", "1986–2050", "1986–" (chi tiết xem bảng người). */
+function docLifeText(m: Member): string {
+  const yearOf = (v: string) => (String(v || '').match(/\b(1[6-9]\d{2}|20\d{2})\b/) ?? [])[1] ?? '';
+  const yB = yearOf(m.nam_sinh);
+  const yM = yearOf(m.ngay_mat);
+  if (yB && yM) return `${yB}–${yM}`;
+  if (yB) return m.trang_thai === 'da_mat' ? `${yB}–` : yB;
+  if (yM) return `–${yM}`;
+  return '';
+}
+
+interface VerticalCardBodyProps {
+  card: PositionedCard;
+  density?: TreeDensity;
+  standaloneDaughterInLaw: boolean;
+  displayWives: Member[];
+  primaryNameClass: string;
+  branchInfo?: BranchInfo | null;
+  avatarUrls?: Map<string, string>;
+  eldestSonIds: Set<string>;
+  directGrandsonIds: Set<string>;
+  selectedMemberId: string | null;
+  highlightedMemberId: string | null;
+  pendingTargetIds: Set<string>;
+  warningMemberIds: Set<string>;
+  editableMode: boolean;
+  connectingSource: Member | null;
+  onClickCard: (member: Member) => void;
+  onStartConnect?: (member: Member) => void;
+  onCutMemberLink?: (member: Member) => void;
+}
+
+/**
+ * Thân ô chữ dọc (chỉ cây màn hình): mỗi người một cột (thoáng 60px / gọn
+ * như bản in 44px), tên từng từ một hàng từ trên xuống, chồng trái vợ phải,
+ * tối đa 3 cột rồi xuống hàng trong ô (khớp verticalCardSize ở treeLayout).
+ * Dưới tên: năm gọn + hàng trạng thái (pill Giỗ / Chưa xác nhận / huy hiệu;
+ * mật độ gọn rút pill thành "Chưa XN" + chú thích đầy đủ khi rê chuột).
+ * Bấm từng cột mở đúng người đó.
+ */
+function VerticalCardBody({
+  card,
+  density = 'thoang',
+  standaloneDaughterInLaw,
+  displayWives,
+  primaryNameClass,
+  branchInfo = null,
+  avatarUrls,
+  eldestSonIds,
+  directGrandsonIds,
+  selectedMemberId,
+  highlightedMemberId,
+  pendingTargetIds,
+  warningMemberIds,
+  editableMode,
+  connectingSource,
+  onClickCard,
+  onStartConnect,
+  onCutMemberLink,
+}: VerticalCardBodyProps) {
+  const { member } = card;
+  const gon = density === 'gon';
+  const mt = docMetrics(density);
+  const avatarIds = avatarUrls ? new Set(avatarUrls.keys()) : undefined;
+  const { columns } = verticalCardSize(
+    member,
+    card.wives,
+    editableMode,
+    avatarIds,
+    card.mergedDaughters,
+    density,
+  );
+  type Person = {
+    m: Member | null; // null = cột giữ chỗ "- CHƯA RÕ CHỒNG"
+    kind: 'primary' | 'wife' | 'merged' | 'placeholder';
+  };
+  const persons: Person[] = standaloneDaughterInLaw
+    ? [
+        { m: null, kind: 'placeholder' },
+        ...displayWives.map((m) => ({ m, kind: 'wife' as const })),
+      ]
+    : card.mergedDaughters?.length
+      ? [
+          { m: member, kind: 'primary' as const },
+          ...card.mergedDaughters.map((m) => ({ m, kind: 'merged' as const })),
+        ]
+      : [
+          { m: member, kind: 'primary' as const },
+          ...displayWives.map((m) => ({ m, kind: 'wife' as const })),
+        ];
+
+  return (
+    <div
+      className="flex-1 min-h-0 grid justify-center content-start"
+      style={{
+        gridTemplateColumns: `repeat(${columns}, ${mt.personColW}px)`,
+        columnGap: mt.colGap,
+        rowGap: mt.colGap,
+        paddingLeft: mt.cardPadX,
+        paddingRight: mt.cardPadX,
+      }}
+    >
+      {persons.map(({ m, kind }, idx) => {
+        if (!m) {
+          return (
+            <div
+              key={`placeholder-${idx}`}
+              data-no-pan="true"
+              aria-hidden="true"
+              onClick={(e) => e.stopPropagation()}
+              className="rounded px-0.5 flex flex-col items-center cursor-default select-none"
+            >
+              {['–CHƯA', 'RÕ', 'CHỒNG'].map((w, i) => (
+                <span
+                  key={i}
+                  className="font-display font-bold text-red-950 text-center whitespace-nowrap"
+                  style={{ fontSize: gon ? 9.5 : 11, lineHeight: `${mt.nameLineH}px` }}
+                >
+                  {w}
+                </span>
+              ))}
+              <span style={{ height: mt.lifeLineH + mt.statusLineH }} />
+            </div>
+          );
+        }
+        const words = nameWords(m.ho_ten);
+        const longest = words.reduce((a, b) => (b.length > a.length ? b : a), '');
+        const fontSize = fitNameFontSize(
+          longest,
+          mt.personColW - (gon ? 4 : 6),
+          kind === 'primary' ? mt.nameFontPx : mt.wifeNameFontPx,
+          mt.nameMinFontPx,
+        );
+        const nameClass =
+          kind === 'primary'
+            ? primaryNameClass
+            : kind === 'merged'
+              ? 'text-sky-950'
+              : 'text-stone-900';
+        const symbols = getPersonSymbols(m, eldestSonIds, directGrandsonIds);
+        const avatar = avatarUrls?.get(m.id);
+        return (
+          <div
+            key={m.id}
+            data-no-pan="true"
+            role="button"
+            tabIndex={editableMode ? -1 : 0}
+            aria-label={`Xem chi tiết ${m.ho_ten}`}
+            title={m.ho_ten}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                e.stopPropagation();
+                onClickCard(m);
+              }
+            }}
+            onClick={(e) => {
+              e.stopPropagation();
+              onClickCard(m);
+            }}
+            className={`rounded px-0.5 flex flex-col items-center cursor-pointer touch-manipulation active:bg-amber-100/80 ${
+              idx % columns !== 0 ? 'border-l border-stone-300/60' : ''
+            } ${selectedMemberId === m.id ? 'bg-amber-100/80' : ''} ${
+              highlightedMemberId === m.id ? 'bg-amber-200/70' : ''
+            }`}
+            style={
+              branchInfo && selectedMemberId !== m.id && highlightedMemberId !== m.id
+                ? {
+                    backgroundColor:
+                      branchBgOf(branchInfo, m) ??
+                      (m.vai_tro === 'vo_dau' ? NEUTRAL_BRANCH.wifeBg : NEUTRAL_BRANCH.bg),
+                  }
+                : undefined
+            }
+            data-branch-root={branchInfo?.rootOf.get(m.id)?.id}
+          >
+            {avatar && (
+              <img
+                src={avatar}
+                alt=""
+                draggable={false}
+                loading="lazy"
+                className="rounded-full object-cover shrink-0 border border-stone-300 mb-1"
+                style={{ width: mt.avatarPx, height: mt.avatarPx }}
+              />
+            )}
+            {words.map((w, i) => (
+              <span
+                key={i}
+                className={`font-display font-bold text-center whitespace-nowrap ${nameClass}`}
+                style={{ fontSize, lineHeight: `${mt.nameLineH}px` }}
+              >
+                {w}
+              </span>
+            ))}
+            <span
+              className="text-stone-600 whitespace-nowrap"
+              style={{ height: mt.lifeLineH, lineHeight: `${mt.lifeLineH}px`, fontSize: mt.lifeFontPx }}
+              title={lifeTextYearsOnly(m, true)}
+            >
+              {docLifeText(m)}
+            </span>
+            <span
+              className="flex items-center justify-center gap-0.5 whitespace-nowrap"
+              style={{ height: mt.statusLineH }}
+            >
+              {m.trang_thai === 'chua_ro' ? (
+                <span
+                  className="px-0.5 rounded bg-amber-100 border border-amber-400 text-[8px] font-semibold text-amber-900"
+                  title="Chưa xác nhận còn sống hay đã mất — chờ họ xác nhận"
+                >
+                  {gon ? 'Chưa XN' : 'Chưa xác nhận'}
+                </span>
+              ) : m.trang_thai === 'da_mat' && m.ngay_gio_am ? (
+                <span
+                  className={`px-0.5 rounded bg-black/20 text-stone-700 ${gon ? 'text-[8px]' : 'text-[9px]'}`}
+                  title={`Đã mất • Giỗ ÂL: ${m.ngay_gio_am}`}
+                >
+                  Giỗ {m.ngay_gio_am}
+                </span>
+              ) : (
+                <SymbolBadges symbols={symbols} />
+              )}
+              {/* Gọn: pill Giỗ đã nói đã mất, bỏ huy hiệu kèm để vừa cột 44px
+                  (ký hiệu đầy đủ xem ở chi tiết người / mật độ Thoáng). */}
+              {!gon && m.trang_thai === 'da_mat' && m.ngay_gio_am && (
+                <SymbolBadges symbols={symbols} />
+              )}
+              {!gon && <XacNhanBadge member={m} />}
+              {pendingTargetIds.has(m.id) && (
+                <span className="w-2 h-2 rounded-full bg-amber-400 inline-block shrink-0" title="Đang có đề xuất chờ duyệt" />
+              )}
+              {(warningMemberIds.has(m.id) || hasOcrWarningText(m.ghi_chu)) && (
+                <span className="text-amber-500 font-bold text-[10px] shrink-0" title="Cần kiểm tra (OCR / Lệch đời / Đứt nhánh)">
+                  ⚠
+                </span>
+              )}
+            </span>
+            {editableMode && kind === 'wife' && (
+              <span className="flex flex-wrap items-center justify-center gap-0.5" style={{ height: mt.wifeEditH }}>
+                {m.id_chong && onCutMemberLink && (
+                  <button
+                    type="button"
+                    data-no-pan="true"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onCutMemberLink(m);
+                    }}
+                    className="p-0.5 rounded bg-rose-100 hover:bg-rose-200 text-rose-800 shrink-0 cursor-pointer"
+                    title="Ngắt liên kết chồng hiện tại"
+                  >
+                    <Scissors className="w-2.5 h-2.5" />
+                  </button>
+                )}
+                {onStartConnect && (
+                  <button
+                    type="button"
+                    data-no-pan="true"
+                    draggable
+                    onDragStart={(e) => {
+                      e.dataTransfer.setData('text/plain', m.id);
+                      onStartConnect(m);
+                    }}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onStartConnect(m);
+                    }}
+                    className={`px-1 py-0.5 rounded font-semibold flex items-center gap-0.5 shrink-0 cursor-pointer ${
+                      connectingSource?.id === m.id
+                        ? 'bg-amber-500 text-white'
+                        : 'bg-emerald-100 hover:bg-emerald-200 text-emerald-900'
+                    }`}
+                    title="Kéo thả (PC) hoặc chạm (Điện thoại) để nối vào thẻ Chồng màu Đỏ"
+                  >
+                    <Link2 className="w-2.5 h-2.5" />
+                    <span className="text-[9px]">Nối</span>
+                  </button>
+                )}
+              </span>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
