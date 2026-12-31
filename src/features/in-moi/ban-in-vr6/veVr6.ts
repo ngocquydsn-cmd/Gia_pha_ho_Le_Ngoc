@@ -6,7 +6,16 @@ import type { Member } from '../../../types/genealogy';
 import { POSTER_MM, PAD_MM, textWidthMm } from '../../../utils/posterLayout';
 import { ROW_GAPS, type RowLayout } from '../../../utils/posterRowLayout';
 import { POSTER_FONTS } from '../../../utils/posterFonts';
-import { drawGenLabel, drawPosterTitle, type PosterTextSettings } from '../../../utils/posterDraw';
+import {
+  boxBranchBorder,
+  drawBranchLegendStrip,
+  drawBranchTag,
+  drawGenLabel,
+  drawPosterTitle,
+  printBranchInfo,
+  slotBranchPalette,
+  type PosterTextSettings,
+} from '../../../utils/posterDraw';
 import {
   VR6, CHU_THICH, noiDungChuThich, timChoChuThich, xepHuyHieu, diLaiLine,
   type ThongTinChuThich, type ChoChuThich, type HuyHieuDoi,
@@ -50,10 +59,13 @@ export function veBanInVr6(
   }
   ctx.setLineDash([]);
 
+  // Màu theo nhánh đời 3: nền ngăn theo nhánh (vợ nhạt hơn), viền theo
+  // nhánh; tắt màu thì nền trắng + viền đỏ Vr6 như cũ.
+  const branchInfo = printBranchInfo(members, text);
   const byId = new Map(members.map((m) => [m.id, m]));
   for (const box of layout.boxes) {
     ctx.fillStyle = VR6.boxFill;
-    ctx.strokeStyle = VR6.boxStroke;
+    ctx.strokeStyle = boxBranchBorder(branchInfo, box.persons.map((pp) => pp.member), VR6.boxStroke);
     ctx.lineWidth = box.doi <= 4 ? VR6.boxStrokeEarly : VR6.boxStrokeLate;
     ctx.beginPath();
     ctx.rect(box.x, box.y, box.w, box.h);
@@ -77,6 +89,17 @@ export function veBanInVr6(
       slotHeights.push(h * slotScale);
       acc += h * slotScale;
     });
+    if (branchInfo) {
+      box.persons.forEach((person, i) => {
+        const palette = slotBranchPalette(branchInfo, person.member);
+        if (!palette) return;
+        const top = box.kind === 'block' ? slotTops[i] : box.y;
+        const height = box.kind === 'block' ? slotHeights[i] : box.h;
+        ctx.fillStyle = palette.bg;
+        ctx.fillRect(box.x + 0.4, top + 0.4, box.w - 0.8, height - 0.8);
+        drawBranchTag(ctx, branchInfo, person.member, box.x, top);
+      });
+    }
     if (box.kind === 'block') {
       ctx.strokeStyle = VR6.divider;
       ctx.lineWidth = 0.4;
@@ -90,9 +113,33 @@ export function veBanInVr6(
     }
     ctx.textAlign = 'center';
     ctx.textBaseline = 'alphabetic';
-    const drawLines = (lines: typeof box.textLines, top: number, slotH: number) => {
+    const drawLines = (
+      lines: typeof box.textLines,
+      top: number,
+      slotH: number,
+      person?: (typeof box.persons)[number],
+    ) => {
       const totalH = lines.reduce((sum, l) => sum + (l.lineHeightMm ?? l.fontMm * 1.25) + l.gapBeforeMm, 0);
       let cursor = top + Math.max(2, (slotH - totalH) / 2);
+      const palette = person ? slotBranchPalette(branchInfo, person.member) : null;
+      if (palette && person?.wives.length) {
+        let y = cursor;
+        let wifeTop: number | null = null;
+        let wifeBottom = 0;
+        for (const line of lines) {
+          y += line.gapBeforeMm;
+          const lh = line.lineHeightMm ?? line.fontMm * 1.25;
+          if (line.kind === 'wife' || (line.kind === 'life' && byId.get(line.memberId)?.vai_tro === 'vo_dau')) {
+            if (wifeTop === null) wifeTop = y - line.gapBeforeMm;
+            wifeBottom = y + lh;
+          }
+          y += lh;
+        }
+        if (wifeTop !== null) {
+          ctx.fillStyle = palette.wifeBg;
+          ctx.fillRect(box.x + 0.4, wifeTop, box.w - 0.8, wifeBottom - wifeTop);
+        }
+      }
       for (const line of lines) {
         cursor += line.gapBeforeMm;
         const person = byId.get(line.memberId);
@@ -111,8 +158,8 @@ export function veBanInVr6(
         cursor += line.lineHeightMm ?? line.fontMm * 1.25;
       }
     };
-    if (box.kind === 'block') personLines.forEach((lines, i) => drawLines(lines, slotTops[i], slotHeights[i]));
-    else drawLines(box.textLines, box.y, box.h);
+    if (box.kind === 'block') personLines.forEach((lines, i) => drawLines(lines, slotTops[i], slotHeights[i], box.persons[i]));
+    else drawLines(box.textLines, box.y, box.h, box.persons[0]);
     ctx.textAlign = 'left';
   }
 
@@ -155,7 +202,22 @@ export function veBanInVr6(
       const fs = (l.title ? CHU_THICH.title : CHU_THICH.line) * s;
       const base = y + fs * 0.85;
       ctx.fillStyle = l.color;
-      if (l.swatch) {
+      if (l.segments?.length) {
+        let sx = x;
+        mmFont(600, fs, VR6.uiFamily);
+        for (const seg of l.segments) {
+          ctx.fillStyle = seg.swatch;
+          ctx.strokeStyle = seg.border;
+          ctx.lineWidth = 0.6 * s;
+          ctx.beginPath();
+          ctx.rect(sx, base - fs * 0.7, fs * 1.3, fs * 0.7);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = l.color;
+          ctx.fillText(seg.text, sx + fs * 1.7, base);
+          sx += fs * 1.7 + ctx.measureText(seg.text).width + fs * 1.6;
+        }
+      } else if (l.swatch) {
         ctx.fillRect(x, base - fs * 0.7, fs * 1.3, fs * 0.7);
         mmFont(600, fs, VR6.uiFamily);
         ctx.fillText(l.text, x + fs * 1.9, base);
@@ -166,6 +228,7 @@ export function veBanInVr6(
       y += fs * CHU_THICH.step;
     }
   }
+  if (!cho) drawBranchLegendStrip(ctx, layout.boxes, branchInfo);
   mmFont(600, cho ? 4.5 : 5.5, VR6.uiFamily);
   ctx.fillStyle = '#57534e';
   ctx.textAlign = 'center';

@@ -8,6 +8,7 @@ import type { AppSettings, Member } from '../../../types/genealogy';
 import { checkStatsConsistency, computeDataStats } from '../../../utils/dataRules.mjs';
 import { countScopeMembers, downloadBlob, filterMembersForScope, type PrintScope } from '../../../utils/printExport';
 import { membersForPrint } from '../../../utils/printVisibility';
+import { docMauTheoNhanh } from '../../../utils/branchColors';
 import { KHUNG_IN_CO_SAN_CHU, POSTER_MM } from '../../../utils/posterLayout';
 import { POSTER_FONTS } from '../../../utils/posterFonts';
 import { xepBanInVr6, VR6 } from './kieuVr6';
@@ -76,6 +77,8 @@ export function BanInVr6({ members, settings, scope, calligraphyLeft, calligraph
       nguoiLap,
       nguoiThuThap: nguoiThu,
       ngay: new Date(),
+      // Theo lựa chọn Màu theo nhánh hiện tại (nút trên cây / hộp In ấn).
+      mauTheoNhanh: docMauTheoNhanh(),
     };
     return { m, layout, text };
   };
